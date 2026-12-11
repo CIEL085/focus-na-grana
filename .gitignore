@@ -1,0 +1,40 @@
+# Dependências e build
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Variáveis de ambiente (só o exemplo vai para o repo)
+.env
+.env.*
+!.env.example
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editores
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claude Code: settings.json e skills/ são do projeto; só o local fica fora
+.claude/settings.local.json
+.claude/worktrees/
+
+# Supabase (Fase 2)
+supabase/.temp/
+
+# Exports do N8N com credenciais (Fase 2)
+n8n/**/credentials*.json
