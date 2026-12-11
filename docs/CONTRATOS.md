@@ -38,10 +38,15 @@ Complementa o `docs/PLANEJAMENTO.md`. Se algo aqui conflitar com o planejamento,
 
 - **Tema:** `<html data-theme="dark|light">`. Preferência em `localStorage["fng-theme"]` = `dark | light | system`
   (padrão `system`). O script do `index.html` aplica antes da pintura; o `ThemeProvider` mantém ao vivo.
-- **Cores:** só tokens (`src/styles/tokens.css`) via classes do Tailwind: `bg-base`, `bg-surface`, `bg-elevated`,
+- **Cores:** só tokens (`src/styles/tokens.css`) via classes do Tailwind: `bg-canvas` (fundo da página; não existe
+  `bg-base`, porque `text-base` é tamanho de fonte e o merge de classes descartaria a cor), `bg-surface`, `bg-elevated`,
   `border-border`, `text-primary`, `text-muted`, `bg-brand-500`, `text-brand-text`, `text-on-brand`, `text-success`,
   `text-warning`, `text-danger`, `text-info`, `shadow-card`, `shadow-elevated`, `shadow-glow`, `rounded-card`,
   `rounded-input`, `rounded-chip`, `font-display`, `tabular`. **Proibido hex/rgb fixo em componente.**
+- **Exceções documentadas (arte, não interface):** as cores da arte do cartão (texturas, chip, tarja, tinta sobre a
+  textura, brilho do tema do cartão) ficam só em `src/components/card3d/card-textures.ts`; a tinta legível sobre
+  uma cor escolhida pelo usuário (`readableInk`, preto ou branco puro) fica em `src/features/customize/color.ts`;
+  cores de categoria, meta e conta são **dado** do usuário. Nenhuma dessas é cor de UI e todas garantem AA.
 - **Texto de status:** em texto (badge, toast, valores) use `text-success-text`, `text-warning-text`, `text-danger-text`,
   `text-info-text` (AA nos dois temas, inclusive sobre fundo tingido 12%). `bg-success` etc. só para fundos, pontos e barras.
 - **Bordas de controles** (checkbox, switch, input): `border-border-control` (≥ 3:1). Camada de modal: `bg-scrim`.
