@@ -38,8 +38,11 @@ export const router = createBrowserRouter([
         path: 'investimentos',
         lazy: async () => ({ Component: (await import('@/features/investments/InvestmentsPage')).InvestmentsPage }),
       },
-      { path: 'metas', element: <PlaceholderPage title="Metas" /> },
-      { path: 'metas/:id', element: <PlaceholderPage title="Detalhe da meta" /> },
+      { path: 'metas', lazy: async () => ({ Component: (await import('@/features/goals/GoalsPage')).GoalsPage }) },
+      {
+        path: 'metas/:id',
+        lazy: async () => ({ Component: (await import('@/features/goals/GoalDetailPage')).GoalDetailPage }),
+      },
       { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },
       {
         path: 'personalizar',
