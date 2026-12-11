@@ -19,21 +19,21 @@ e em 375px, 768px e 1440px.
 
 ## Identidade visual (§2)
 
-- [ ] Paleta do tema Escuro em tokens
-- [ ] Paleta do tema Claro em tokens (`brand-600` em texto pequeno sobre branco)
-- [ ] Gradiente assinatura e glow (mais discreto no Claro)
-- [ ] Temas Escuro, Claro e Sistema (acompanha `prefers-color-scheme` ao vivo), transição de cor ~300ms
-- [ ] Nenhuma cor fixa em componente
-- [ ] Raios: 16px cards, 12px inputs, 999px chips
+- [x] Paleta do tema Escuro em tokens
+- [x] Paleta do tema Claro em tokens (texto pequeno laranja usa `#B93C10`: o `brand-600` dá só 3,9:1 no branco)
+- [x] Gradiente assinatura e glow (mais discreto no Claro)
+- [x] Temas Escuro, Claro e Sistema (acompanha `prefers-color-scheme` ao vivo), transição de cor ~300ms
+- [x] Nenhuma cor fixa em componente
+- [x] Raios: 16px cards, 12px inputs, 999px chips
 - [ ] Espiral da logo como loader, marca d'água e ícone
 
 ## Layout e responsivo (§3)
 
-- [ ] Sidebar recolhível com ícones e labels
-- [ ] Topbar: seletor de mês, busca global, alternador de tema
+- [x] Sidebar recolhível com ícones e labels
+- [x] Topbar: seletor de mês, busca global, alternador de tema
 - [ ] Fox fixo no canto inferior direito com balão
-- [ ] Celular: barra inferior com 4 atalhos + "Mais"
-- [ ] Celular: botão flutuante de lançamento rápido
+- [x] Celular: barra inferior com 4 atalhos + "Mais"
+- [x] Celular: botão flutuante de lançamento rápido
 - [ ] Celular: tabelas viram cards; gráficos simplificados
 - [ ] Celular: Fox vira avatar e a dica abre em bottom sheet
 - [ ] Celular: cartão 3D responde a toque/arraste (e giroscópio, se permitido)
@@ -144,7 +144,7 @@ e em 375px, 768px e 1440px.
 
 ## Fox (§5)
 
-- [ ] 15 poses geradas pelo Codex (PNG transparente 1024×1024, mesmo personagem)
+- [x] 15 poses geradas pelo Codex (PNG transparente 1024×1024, mesmo personagem)
 - [ ] `<Mascot/>` e `<SpeechBubble/>` (bottom sheet no celular)
 - [ ] `useMascot()` com a prioridade alert > worried > sad > celebrate > proud > happy > idle
 - [ ] Todos os gatilhos da §5.3, incluindo metas e marcos
@@ -154,27 +154,27 @@ e em 375px, 768px e 1440px.
 
 ## Motion (§6)
 
-- [ ] Troca de página (fade + slide 8–16px, 250ms)
-- [ ] Stagger de 40ms em listas
+- [x] Troca de página (fade + slide 8–16px, 250ms)
+- [x] Stagger de 40ms em listas
 - [ ] Gráficos com desenho progressivo
 - [ ] Layout animation nos filtros
-- [ ] Hover 1.03 + glow, tap 0.97
-- [ ] Modais e drawers com spring e backdrop blur
-- [ ] Skeleton com shimmer + espiral
+- [x] Hover 1.03 + glow, tap 0.97
+- [x] Modais e drawers com spring e backdrop blur
+- [x] Skeleton com shimmer + espiral
 - [ ] Gradiente sutil em movimento no header do dashboard
 - [ ] `prefers-reduced-motion` e opção "animações reduzidas" respeitados em tudo
 
 ## Arquitetura e dados (§7)
 
-- [ ] Tipos de `src/types` no formato do futuro banco (§7.4)
-- [ ] `src/services` com interface única + implementação mock; componentes nunca importam mocks
-- [ ] Mocks: 12 meses, 3 contas, 3–4 cartões, 2 financiamentos, 5–6 investimentos, 4 metas — tudo fictício
-- [ ] CRUD local persistido no navegador
-- [ ] `src/lib`: BRL, datas pt-BR, cálculos de fatura, projeção, score, ritmo de meta
+- [x] Tipos de `src/types` no formato do futuro banco (§7.4)
+- [x] `src/services` com interface única + implementação mock; componentes nunca importam mocks
+- [x] Mocks: 12 meses, 3 contas, 3–4 cartões, 2 financiamentos, 5–6 investimentos, 4 metas — tudo fictício
+- [x] CRUD local persistido no navegador
+- [ ] `src/lib`: BRL, datas pt-BR, cálculos de fatura, projeção, score, ritmo de meta (Etapa 1: falta projeção e score)
 
 ## Assets (§8)
 
-- [ ] Prompts versionados em `docs/assets-prompts/`
+- [x] Prompts versionados em `docs/assets-prompts/`
 - [ ] Texturas de cartão (metal, carbono, holográfico, black, laranja Focus, 4 gradientes), chip, reflexo
 - [ ] Ilustrações de estado vazio por tela e boas-vindas
 - [ ] Capas das metas por tipo e ícones especiais de categoria

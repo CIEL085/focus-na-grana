@@ -15,7 +15,7 @@ import { QuickAddDialog } from './QuickAddDialog';
 import { OVERLAY_SELECTOR, resolveShortcut } from './shortcuts';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-import { DESKTOP_QUERY, useMediaQuery } from './use-media-query';
+import { DESKTOP_QUERY, SIDEBAR_QUERY, useMediaQuery } from './use-media-query';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -29,6 +29,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function RootLayout() {
   const { pathname } = useLocation();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const hasSidebar = useMediaQuery(SIDEBAR_QUERY);
   const reduced = useReducedMotionEffective();
   const pressable = usePressableClasses();
 
@@ -37,7 +38,8 @@ export function RootLayout() {
   // Tablet: começa recolhida; expandir é temporário e flutua sobre o conteúdo
   const [tabletExpanded, setTabletExpanded] = useState(false);
   const collapsed = isDesktop ? desktopCollapsed : !tabletExpanded;
-  const overlay = !isDesktop && tabletExpanded;
+  // Só no tablet: no celular a sidebar e o scrim somem, e o inert travaria a página sem saída
+  const overlay = hasSidebar && !isDesktop && tabletExpanded;
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
