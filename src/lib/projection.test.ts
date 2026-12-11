@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Account, Card, Debt, Goal, Transaction } from '@/types/entities';
+
+import { expenseTotalsByCategory, projectBalance, upcomingBills, type ProjectionData } from './projection';
+
+const TODAY = '2026-12-10';
+
+const tx = (partial: Partial<Transaction> & Pick<Transaction, 'id' | 'amount' | 'date'>): Transaction => ({
+  kind: 'variable',
+  description: partial.id,
+  categoryId: 'outros',
+  tagIds: [],
+  paymentMethod: 'debit',
+  accountId: 'a1',
+  status: 'paid',
+  ...partial,
+});
+
+const credit = (partial: Partial<Transaction> & Pick<Transaction, 'id' | 'amount' | 'date'>): Transaction =>
+  tx({ paymentMethod: 'credit', accountId: undefined, cardId: 'c1', status: 'pending', ...partial });
+
+const account = (initialBalance: number): Account => ({
+  id: 'a1',
+  name: 'Conta',
+  type: 'checking',
+  institution: 'Banco Aurora',
+  initialBalance,
+  color: '#FF5722',
+  icon: 'Landmark',
+  includeInWallet: true,
+  archived: false,
+});
+
+const card: Card = {
+  id: 'c1',
+  nickname: 'Nuvem',
+  bank: 'Banco Nuvem',
+  brand: 'visa',
+  last4: '1234',
+  limit: 500_000,
+  closingDay: 5,
+  dueDay: 12,
+  theme: 'black',
+  texture: 'black',
+};
+
+const loan: Debt = {
+  id: 'd1',
+  name: 'Empréstimo',
+  type: 'loan',
+  totalAmount: 500_000,
+  installmentAmount: 50_000,
+  installmentsTotal: 10,
+  installmentsPaid: 7,
+  dueDay: 15,
+  categoryId: 'fin',
+};
+
+const monthlyGoal: Goal = {
+  id: 'g1',
+  name: 'Notebook',
+  targetAmount: 300_000,
+  initialAmount: 0,
+  deadline: '2027-01-31',
+  createdAt: '2026-06-01',
+  kind: 'purchase',
+  icon: 'Laptop',
+  color: '#14B8A6',
+  description: '',
+  fundingMode: 'monthly',
+  monthlyContribution: 20_000,
+  milestones: [25, 50, 75, 100],
+  priority: 1,
+  status: 'active',
+};
+
+const monthly = { frequency: 'monthly' } as const;
+
+/**
+ * Carteira hoje: 1.036.000 + 500.000 (salário) − 200.000 (aluguel) − 270.000 (variáveis) − 50.000 (parcela 7)
+ * − 9.000 (academia) − 7.000 (fatura de outubro) = 1.000.000 (R$ 10.000).
+ */
+const data: ProjectionData = {
+  accounts: [account(1_036_000)],
+  cards: [card],
+  debts: [loan],
+  goals: [monthlyGoal, { ...monthlyGoal, id: 'g2', status: 'paused' }],
+  transfers: [],
+  balanceAdjustments: [],
+  invoicePayments: [
+    { id: 'p1', cardId: 'c1', accountId: 'a1', invoiceMonth: '2026-10', amount: 7_000, date: '2026-10-12' },
+  ],
+  transactions: [
+    // Variáveis dos 3 meses anteriores: lazer 90.000/3 = 30.000; mercado 180.000/3 = 60.000 → 90.000/mês
+    tx({ id: 'v1', amount: 30_000, date: '2026-09-10', categoryId: 'lazer' }),
+    tx({ id: 'v2', amount: 60_000, date: '2026-10-10', categoryId: 'lazer' }),
+    tx({ id: 'v3', amount: 90_000, date: '2026-10-11', categoryId: 'mercado' }),
+    tx({ id: 'v4', amount: 90_000, date: '2026-11-11', categoryId: 'mercado' }),
+    // Parcelado em 3x (fora da média; parcelas nas faturas de dez, jan e fev, vencendo dia 12)
+    ...[1, 2, 3].map((n) =>
+      credit({
+        id: `parc${n}`,
+        amount: 10_000,
+        date: '2026-11-20',
+        categoryId: 'compras',
+        installment: { n, total: 3 },
+        invoiceMonth: n === 1 ? '2026-12' : `2027-0${n - 1}`,
+      }),
+    ),
+    // Fatura de outubro, já paga
+    credit({ id: 'out', kind: 'fixed', amount: 7_000, date: '2026-10-01', invoiceMonth: '2026-10', status: 'paid' }),
+    // Salário: pago em dez, previsto em jan (fev e mar vêm da recorrência)
+    tx({
+      id: 'sal12',
+      kind: 'income',
+      amount: 500_000,
+      date: '2026-12-05',
+      categoryId: 'salario',
+      recurrence: monthly,
+    }),
+    tx({
+      id: 'sal01',
+      kind: 'income',
+      amount: 500_000,
+      date: '2027-01-05',
+      categoryId: 'salario',
+      recurrence: monthly,
+      status: 'pending',
+      description: 'sal12',
+    }),
+    // Aluguel: pago em dez, previsto em jan (fev e mar pela recorrência)
+    tx({
+      id: 'alug12',
+      kind: 'fixed',
+      amount: 200_000,
+      date: '2026-12-08',
+      categoryId: 'moradia',
+      recurrence: monthly,
+      description: 'Aluguel',
+    }),
+    tx({
+      id: 'alug01',
+      kind: 'fixed',
+      amount: 200_000,
+      date: '2027-01-08',
+      categoryId: 'moradia',
+      recurrence: monthly,
+      status: 'pending',
+      description: 'Aluguel',
+    }),
+    // Série parada desde setembro: não se repete
+    tx({ id: 'acad', kind: 'fixed', amount: 9_000, date: '2026-09-03', recurrence: monthly }),
+    // Conta atrasada de novembro (entra em dezembro) e variável pendente de dezembro
+    tx({ id: 'atras', kind: 'fixed', amount: 10_000, date: '2026-11-20', status: 'pending', categoryId: 'moradia' }),
+    tx({ id: 'pend', amount: 5_000, date: '2026-12-20', status: 'pending', categoryId: 'mercado' }),
+    // Empréstimo: parcela 7 paga, 8 lançada; 9 e 10 vêm depois
+    tx({
+      id: 'emp7',
+      kind: 'fixed',
+      amount: 50_000,
+      date: '2026-11-15',
+      debtId: 'd1',
+      installment: { n: 7, total: 10 },
+      categoryId: 'fin',
+    }),
+    tx({
+      id: 'emp8',
+      kind: 'fixed',
+      amount: 50_000,
+      date: '2026-12-15',
+      debtId: 'd1',
+      installment: { n: 8, total: 10 },
+      categoryId: 'fin',
+      status: 'pending',
+    }),
+  ],
+};
+
+describe('projectBalance', () => {
+  it('acumula o saldo mês a mês a partir da carteira de hoje', () => {
+    const result = projectBalance(data, { today: TODAY, months: 4 });
+    expect(result.points).toEqual([
+      // dez: atrasada 10.000 + pendente 5.000 + parcela 8 50.000 + fatura 10.000 + variáveis 90.000×21/31 = 60.968
+      //      + aporte da meta 20.000 = 155.968
+      { month: '2026-12', income: 0, expenses: 155_968, balance: 844_032 },
+      // jan: aluguel 200.000 + parcela 9 50.000 + fatura 10.000 + variáveis 90.000 + aporte 20.000
+      { month: '2027-01', income: 500_000, expenses: 370_000, balance: 974_032 },
+      // fev: aluguel (recorrência) + parcela 10 + última parcela do cartão + variáveis; a meta acabou em jan
+      { month: '2027-02', income: 500_000, expenses: 350_000, balance: 1_124_032 },
+      // mar: empréstimo quitado, cartão sem parcelas
+      { month: '2027-03', income: 500_000, expenses: 290_000, balance: 1_334_032 },
+    ]);
+    expect(result.firstNegativeMonth).toBeNull();
+  });
+
+  it('aplica o cenário: corte por categoria, renda extra e aporte extra', () => {
+    const result = projectBalance(data, {
+      today: TODAY,
+      months: 2,
+      scenario: { cortePorCategoria: { lazer: 50 }, rendaExtraMensal: 10_000, aporteExtraMensal: 5_000 },
+    });
+    // variáveis: lazer 15.000 + mercado 60.000 = 75.000; dez: 75.000×21/31 = 50.806
+    expect(result.points).toEqual([
+      { month: '2026-12', income: 10_000, expenses: 150_806, balance: 859_194 },
+      { month: '2027-01', income: 510_000, expenses: 360_000, balance: 1_009_194 },
+    ]);
+  });
+
+  it('aponta o primeiro mês negativo e projeta dívida sem parcelas lançadas', () => {
+    const result = projectBalance(
+      {
+        ...data,
+        accounts: [account(100_000)],
+        goals: [],
+        invoicePayments: [],
+        debts: [{ ...loan, id: 'd2', installmentAmount: 10_000, installmentsTotal: 12, installmentsPaid: 10 }],
+        transactions: [tx({ id: 'x', kind: 'fixed', amount: 150_000, date: '2027-01-08', status: 'pending' })],
+      },
+      { today: TODAY, months: 3 },
+    );
+    expect(result.points.map((p) => p.balance)).toEqual([90_000, -70_000, -70_000]);
+    expect(result.firstNegativeMonth).toBe('2027-01');
+  });
+});
+
+describe('expenseTotalsByCategory', () => {
+  it('soma por categoria e mês, com o crédito no mês do vencimento da fatura', () => {
+    const totals = expenseTotalsByCategory(data, ['2026-12', '2027-01']);
+    expect(Object.fromEntries(totals)).toEqual({
+      moradia: [200_000, 200_000],
+      mercado: [5_000, 0],
+      fin: [50_000, 0],
+      compras: [10_000, 10_000],
+    });
+  });
+});
+
+describe('upcomingBills', () => {
+  it('lista atrasadas e as que vencem nos próximos dias, com faturas não pagas', () => {
+    const bills = upcomingBills(data, TODAY, 15);
+    expect(bills.map((b) => [b.id, b.dueDate, b.amount, b.status, b.daysUntil])).toEqual([
+      ['atras', '2026-11-20', 10_000, 'overdue', -20],
+      ['fatura:c1:2026-12', '2026-12-12', 10_000, 'upcoming', 2],
+      ['emp8', '2026-12-15', 50_000, 'upcoming', 5],
+      ['pend', '2026-12-20', 5_000, 'upcoming', 10],
+    ]);
+    expect(bills[1]?.description).toBe('Fatura Nuvem');
+  });
+
+  it('marca o que vence hoje', () => {
+    expect(upcomingBills(data, '2026-12-12', 1).find((b) => b.kind === 'invoice')?.status).toBe('today');
+  });
+});

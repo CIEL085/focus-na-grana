@@ -101,6 +101,25 @@ export function pickTip(state: MascotState, previous: string | null, random: () 
   return pool[index] ?? '';
 }
 
+/**
+ * Mistura as frases sobre a situação real (`context`, da mais importante para a menos) com o banco genérico:
+ * em cada 3 vezes, 2 falam da situação (em ordem, voltando ao início) e 1 usa uma frase do estado.
+ * `turn` conta as vezes desde que o contexto mudou, então a vez 0 é sempre a frase mais importante.
+ */
+export function pickMixedTip(
+  state: MascotState,
+  previous: string | null,
+  context: readonly string[],
+  turn: number,
+  random: () => number = Math.random,
+): string {
+  if (context.length === 0 || turn % 3 === 2) return pickTip(state, previous, random);
+  const index = turn - Math.floor(turn / 3);
+  const text = context[index % context.length];
+  if (text !== previous) return text ?? pickTip(state, previous, random);
+  return context.length > 1 ? (context[(index + 1) % context.length] ?? '') : pickTip(state, previous, random);
+}
+
 /** Tempo que o balão fica aberto: leitura + tempo proporcional ao tamanho (inclui a digitação). */
 export function bubbleDurationMs(text: string): number {
   return 5000 + text.length * 45;

@@ -4,6 +4,7 @@ import { useLocation } from 'react-router';
 import { FOX_POSE_ALT, FOX_POSES } from '@/components/mascot/fox-poses';
 import { MascotDevPanel } from '@/components/mascot/DevPanel';
 import { Mascot } from '@/components/mascot/Mascot';
+import { MascotEngine } from '@/components/mascot/MascotEngine';
 import { SpeechBubble } from '@/components/mascot/SpeechBubble';
 import { bubbleDurationMs, tipIntervalMs } from '@/components/mascot/tips';
 import { BottomSheet, BottomSheetContent, Button, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui';
@@ -19,7 +20,12 @@ import { SIDEBAR_QUERY, useMediaQuery } from './use-media-query';
  */
 export function FoxSlot() {
   const { enabled } = useMascot();
-  return enabled ? <Fox /> : null;
+  return enabled ? (
+    <>
+      <MascotEngine />
+      <Fox />
+    </>
+  ) : null;
 }
 
 function Fox() {

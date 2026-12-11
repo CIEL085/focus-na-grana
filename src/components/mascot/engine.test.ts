@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CardUsage, GoalProgress } from '@/services/types';
+import type { Card, Goal, Investment } from '@/types/entities';
+
+import {
+  buildFoxSignals,
+  categoriesAboveAverage,
+  deriveFoxState,
+  foxSituationTips,
+  type FoxEngineData,
+  type FoxSignals,
+} from './engine';
+
+/** O Intl põe um espaço não separável depois do "R$". */
+const brl = (text: string) => text.replaceAll('R$ ', `R$${String.fromCharCode(160)}`);
+
+const calm: FoxSignals = {
+  month: '2026-12',
+  isCurrentMonth: true,
+  overdue: { count: 0, amount: 0 },
+  firstNegativeMonth: null,
+  leftover: 230_000,
+  leftoverStatus: 'green',
+  monthBalance: 0,
+  previousMonthBalance: 10_000,
+  cards: [{ name: 'Inter', usedRatio: 0.3 }],
+  categoriesAboveAverage: [],
+  goals: [],
+  completedGoal: null,
+  newInvestment: null,
+  invoiceDueSoon: null,
+  reserveMonths: null,
+};
+
+describe('deriveFoxState: prioridade alert > worried > sad > celebrate > proud > happy > idle', () => {
+  const cases: [string, Partial<FoxSignals>, string][] = [
+    ['nada acontecendo', {}, 'idle'],
+    ['saldo do mês positivo', { monthBalance: 1 }, 'happy'],
+    ['investimento novo', { monthBalance: 1, newInvestment: 'CDB' }, 'proud'],
+    ['meta concluída', { newInvestment: 'CDB', completedGoal: 'Viagem' }, 'celebrate'],
+    ['reserva de 6 meses', { reserveMonths: 6 }, 'celebrate'],
+    ['mês anterior negativo', { completedGoal: 'Viagem', previousMonthBalance: -1 }, 'sad'],
+    [
+      'meta atrasada',
+      { previousMonthBalance: -1, goals: [{ name: 'X', pace: 'behind', remaining: 1, monthlyNeeded: 1 }] },
+      'worried',
+    ],
+    ['cartão acima de 70%', { cards: [{ name: 'Inter', usedRatio: 0.71 }] }, 'worried'],
+    ['categoria acima da média', { categoriesAboveAverage: [{ name: 'Lazer', total: 2, average: 1 }] }, 'worried'],
+    ['cartão em 70% exatos não preocupa', { cards: [{ name: 'Inter', usedRatio: 0.7 }] }, 'idle'],
+    ['conta atrasada', { cards: [{ name: 'Inter', usedRatio: 0.9 }], overdue: { count: 1, amount: 100 } }, 'alert'],
+    ['saldo projetado negativo', { firstNegativeMonth: '2027-03' }, 'alert'],
+    ['carteira não cobre o mês', { leftover: -1, leftoverStatus: 'red' }, 'alert'],
+  ];
+  it.each(cases)('%s', (_, patch, expected) => {
+    expect(deriveFoxState({ ...calm, ...patch })).toBe(expected);
+  });
+});
+
+describe('foxSituationTips', () => {
+  it('fala da situação real com valores, da mais importante para a menos', () => {
+    const tips = foxSituationTips({
+      ...calm,
+      overdue: { count: 2, amount: 45_000 },
+      leftover: 12_000,
+      leftoverStatus: 'yellow',
+      invoiceDueSoon: { cardName: 'Nubank', amount: 98_000, daysUntil: 1 },
+      cards: [
+        { name: 'Inter', usedRatio: 0.82 },
+        { name: 'Nubank', usedRatio: 0.2 },
+      ],
+      goals: [{ name: 'Viagem', pace: 'onTrack', remaining: 120_000, monthlyNeeded: 20_000 }],
+    });
+    expect(tips).toEqual(
+      [
+        'Tem 2 contas atrasadas somando R$ 450,00. Bora resolver uma de cada vez?',
+        'A fatura do Nubank vence amanhã: R$ 980,00.',
+        'Hoje estamos apertados: sobram R$ 120,00 até o fim do mês.',
+        'Você já usou 82% do limite do Inter.',
+        'Bora! Faltam R$ 1.200,00 para a meta Viagem.',
+      ].map(brl),
+    );
+  });
+
+  it('carteira com folga, falta para fechar e mês que não é o atual', () => {
+    expect(foxSituationTips(calm)[0]).toBe(brl('Sua carteira cobre as contas do mês com folga de R$ 2.300,00.'));
+    expect(foxSituationTips({ ...calm, leftover: -38_000, leftoverStatus: 'red' })[0]).toBe(
+      brl('Faltam R$ 380,00 para fechar as contas do mês. Vamos ver juntos o que reorganizar?'),
+    );
+    expect(foxSituationTips({ ...calm, month: '2027-01', isCurrentMonth: false })[0]).toBe(
+      brl('Sua carteira cobre as contas de janeiro de 2027 com folga de R$ 2.300,00.'),
+    );
+  });
+
+  it('nunca passa de 8 frases', () => {
+    const many = foxSituationTips({
+      ...calm,
+      overdue: { count: 1, amount: 1 },
+      leftover: -1,
+      leftoverStatus: 'red',
+      firstNegativeMonth: '2027-02',
+      invoiceDueSoon: { cardName: 'A', amount: 1, daysUntil: 0 },
+      cards: [
+        { name: 'A', usedRatio: 0.9 },
+        { name: 'B', usedRatio: 0.8 },
+      ],
+      categoriesAboveAverage: [{ name: 'Lazer', total: 2, average: 1 }],
+      goals: [{ name: 'X', pace: 'behind', remaining: 1, monthlyNeeded: 1 }],
+      monthBalance: 1,
+    });
+    expect(many).toHaveLength(8);
+    expect(many[0]).toBe(brl('Tem uma conta atrasada de R$ 0,01. Quanto antes resolver, mais leve fica.'));
+  });
+});
+
+describe('categoriesAboveAverage', () => {
+  it('compara o último mês com a média dos 3 anteriores e ignora médias pequenas', () => {
+    expect(
+      categoriesAboveAverage([
+        { name: 'Lazer', totals: [0, 10_000, 10_000, 10_000, 12_001] },
+        { name: 'Mercado', totals: [10_000, 10_000, 10_000, 12_000] },
+        { name: 'Café', totals: [1_000, 1_000, 1_000, 9_000] },
+        { name: 'Novo', totals: [20_000, 20_000] },
+      ]),
+    ).toEqual([{ name: 'Lazer', total: 12_001, average: 10_000 }]);
+  });
+});
+
+describe('buildFoxSignals', () => {
+  const card = (id: string, nickname: string): Card => ({
+    id,
+    nickname,
+    bank: 'Banco',
+    brand: 'visa',
+    last4: '0000',
+    limit: 100_000,
+    closingDay: 5,
+    dueDay: 12,
+    theme: 'black',
+    texture: 'black',
+  });
+  const goal = (name: string, status: Goal['status'], deadline: string): Goal => ({
+    id: name,
+    name,
+    targetAmount: 100_000,
+    initialAmount: 0,
+    deadline,
+    createdAt: '2026-01-01',
+    kind: 'custom',
+    icon: 'Star',
+    color: '#000000',
+    description: '',
+    fundingMode: 'manual',
+    milestones: [],
+    priority: 1,
+    status,
+  });
+  const progress = (g: Goal, current: number, pace: GoalProgress['pace']): GoalProgress => ({
+    goal: g,
+    current,
+    target: 100_000,
+    progress: current / 100_000,
+    monthlyNeeded: 10_000,
+    pace,
+    milestonesReached: [],
+  });
+  const investment = (name: string, date: string): Investment => ({
+    id: name,
+    name,
+    type: 'emergency_reserve',
+    institution: 'Banco',
+    investedAmount: 0,
+    currentAmount: 300_000,
+    date,
+    liquidity: 'daily',
+  });
+
+  const data: FoxEngineData = {
+    today: '2026-12-10',
+    month: '2026-12',
+    overview: { leftover: 5_000, leftoverStatus: 'yellow', balance: 20_000 },
+    cashFlow: [
+      { month: '2026-09', balance: 0, expenses: 100_000 },
+      { month: '2026-10', balance: 0, expenses: 100_000 },
+      { month: '2026-11', balance: -3_000, expenses: 100_000 },
+      { month: '2026-12', balance: 20_000, expenses: 10_000 },
+    ],
+    bills: [
+      {
+        id: 'b1',
+        kind: 'bill',
+        description: 'Internet',
+        dueDate: '2026-12-01',
+        amount: 9_990,
+        status: 'overdue',
+        daysUntil: -9,
+      },
+      {
+        id: 'f1',
+        kind: 'invoice',
+        description: 'Fatura Nuvem',
+        dueDate: '2026-12-12',
+        amount: 50_000,
+        status: 'upcoming',
+        daysUntil: 2,
+        cardId: 'c1',
+      },
+    ],
+    firstNegativeMonth: null,
+    cards: [{ card: card('c1', 'Nuvem'), used: 80_000, available: 20_000, usedRatio: 0.8 } satisfies CardUsage],
+    categories: [],
+    goals: [
+      progress(goal('Viagem', 'active', '2027-06-01'), 40_000, 'behind'),
+      progress(goal('Notebook', 'done', '2027-01-28'), 100_000, 'done'),
+      progress(goal('Antiga', 'done', '2026-01-01'), 100_000, 'done'),
+    ],
+    investments: [investment('Reserva', '2026-12-05'), investment('Velho', '2026-01-01')],
+  };
+
+  it('resume os dados nos sinais do motor', () => {
+    expect(buildFoxSignals(data)).toEqual({
+      month: '2026-12',
+      isCurrentMonth: true,
+      overdue: { count: 1, amount: 9_990 },
+      firstNegativeMonth: null,
+      leftover: 5_000,
+      leftoverStatus: 'yellow',
+      monthBalance: 20_000,
+      previousMonthBalance: -3_000,
+      cards: [{ name: 'Nuvem', usedRatio: 0.8 }],
+      categoriesAboveAverage: [],
+      goals: [{ name: 'Viagem', pace: 'behind', remaining: 60_000, monthlyNeeded: 10_000 }],
+      completedGoal: 'Notebook',
+      newInvestment: 'Reserva',
+      invoiceDueSoon: { cardName: 'Nuvem', amount: 50_000, daysUntil: 2 },
+      // reserva 600.000 / média 100.000
+      reserveMonths: 6,
+    });
+  });
+});
