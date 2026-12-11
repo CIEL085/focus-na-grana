@@ -11,6 +11,7 @@ import {
   restampForNewRule,
   withNewCardRule,
 } from '@/lib/invoices';
+import { formatBRL } from '@/lib/money';
 import type { AppData, Card, InvoicePayment, YearMonth } from '@/types/entities';
 import { cardInputSchema, cardUpdateSchema, payInvoiceInputSchema } from '@/types/schemas';
 
@@ -119,6 +120,14 @@ export function createCardsService(): CardsService {
         if (invoice.status === 'open')
           throw new ConflictError('A fatura ainda não fechou: só dá para pagar depois do fechamento.');
         if (invoice.total <= 0) throw new ConflictError('Esta fatura não tem lançamentos.');
+        if (data.expectedAmount !== undefined && data.expectedAmount !== invoice.total) {
+          throw new ValidationError([
+            {
+              path: 'expectedAmount',
+              message: `O total desta fatura mudou para ${formatBRL(invoice.total)}. Confira o novo valor e confirme de novo.`,
+            },
+          ]);
+        }
 
         // O dinheiro só sai depois do fechamento e não pode ser datado no futuro.
         const paidOn = data.date ?? today();

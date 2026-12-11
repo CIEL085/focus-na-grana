@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { CAT } from '@/mocks/catalog';
-import { ACC } from '@/mocks/generator';
+import { ACC, CARD } from '@/mocks/generator';
 import type { TransactionInput } from '@/types/schemas';
 
 import { ValidationError } from '../errors';
@@ -66,6 +66,22 @@ describe('createMany (recorrência em lote)', () => {
       svc.transactions.createMany([pending, { ...pending, date: '2027-01-20', categoryId: 'nao-existe' }]),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(readState().transactions.length).toBe(before);
+  });
+});
+
+describe('payInvoice com o valor confirmado', () => {
+  it('recusa se o total mudou desde a confirmação e não paga nada', async () => {
+    const invoice = await svc.cards.getInvoice(CARD.nuvem, '2026-12');
+    const args = { cardId: CARD.nuvem, invoiceMonth: '2026-12', accountId: ACC.checking };
+    const error = await svc.cards
+      .payInvoice({ ...args, expectedAmount: invoice.total - 5_000 })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).issues[0]?.path).toBe('expectedAmount');
+    expect((await svc.cards.getInvoice(CARD.nuvem, '2026-12')).status).not.toBe('paid');
+
+    const payment = await svc.cards.payInvoice({ ...args, expectedAmount: invoice.total });
+    expect(payment.amount).toBe(invoice.total);
   });
 });
 

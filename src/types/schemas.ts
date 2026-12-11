@@ -408,6 +408,8 @@ export const payInvoiceInputSchema = z.object({
   invoiceMonth: yearMonthSchema,
   accountId: idSchema,
   date: isoDateSchema.optional(),
+  /** Total que a pessoa viu e confirmou; se o da fatura mudou, o pagamento é recusado. */
+  expectedAmount: nonNegativeCents.optional(),
 });
 export type PayInvoiceInput = z.input<typeof payInvoiceInputSchema>;
 

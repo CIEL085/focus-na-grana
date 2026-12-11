@@ -131,7 +131,10 @@ export interface CardsService {
   getInvoice(cardId: string, month: YearMonth): Promise<Invoice>;
   /** Faturas com lançamentos (inclui as futuras com parcelas), da mais antiga para a mais nova. */
   listInvoices(cardId: string): Promise<Invoice[]>;
-  /** Paga a fatura (já fechada) com uma conta: é aqui que o dinheiro do crédito sai da carteira. */
+  /**
+   * Paga a fatura (já fechada) com uma conta: é aqui que o dinheiro do crédito sai da carteira.
+   * Com `expectedAmount` (o total que a pessoa confirmou), recusa com `ValidationError` se o total mudou.
+   */
   payInvoice(input: PayInvoiceInput): Promise<InvoicePayment>;
 }
 
