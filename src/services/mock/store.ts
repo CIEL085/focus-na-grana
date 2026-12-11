@@ -19,7 +19,7 @@ import { generateMockData } from '@/mocks/generator';
 import type { AppData, Card, IsoDate } from '@/types/entities';
 import { appDataSchema } from '@/types/schemas';
 
-import { PersistenceError } from '../errors';
+import { PersistenceError, ServiceError } from '../errors';
 
 export const STORAGE_KEY = 'fng-data-v1';
 const STORAGE_VERSION = 2;
@@ -140,6 +140,10 @@ function load(): AppData | null {
   try {
     const parsed = JSON.parse(raw) as Partial<Persisted> | null;
     const version = parsed?.version;
+    if (typeof version === 'number' && version > STORAGE_VERSION) {
+      // Não descarta nem semeia por cima: os dados são de uma versão mais nova do app.
+      throw new ServiceError('conflict', 'Dados salvos por uma versão mais nova do app; recarregue a página.');
+    }
     if (version !== STORAGE_VERSION && version !== 1) {
       warn(`Versão salva (${String(version)}) desconhecida: dados descartados e seed refeito.`);
       backupCorrupt(raw);
@@ -160,7 +164,8 @@ function load(): AppData | null {
       }
     }
     return result.data;
-  } catch {
+  } catch (error) {
+    if (error instanceof ServiceError) throw error;
     warn('Estado salvo ilegível (JSON inválido): descartado e seed refeito.');
     backupCorrupt(raw);
     return null;

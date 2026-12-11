@@ -55,7 +55,7 @@ describe('persistência', () => {
   it('dado corrompido no armazenamento é ignorado e reseedado', async () => {
     storage.map.set(STORAGE_KEY, '{ isso nao e json');
     expect((await svc.accounts.list()).length).toBe(3);
-    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 99, data: {} }));
+    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 0, data: {} }));
     configureMock({ latencyMs: 0, storage, today: () => TODAY });
     expect((await svc.accounts.list()).length).toBe(3);
   });

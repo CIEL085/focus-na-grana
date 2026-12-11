@@ -646,6 +646,44 @@ describe('armazenamento', () => {
     expect(storage.map.get(`${STORAGE_KEY}-corrompido`)).toBe(bad);
   });
 
+  it('estado salvo por versão mais nova do app não é descartado nem semeado por cima', async () => {
+    const newer = JSON.stringify({ version: 3, data: { futuro: true } });
+    storage.map.set(STORAGE_KEY, newer);
+    configureMock({ latencyMs: 0, storage, today: () => TODAY });
+    await expect(svc.accounts.list()).rejects.toThrow('versão mais nova');
+    expect(storage.map.get(STORAGE_KEY)).toBe(newer);
+    expect(storage.map.has(`${STORAGE_KEY}-corrompido`)).toBe(false);
+  });
+
+  it('regra nova que vale da fatura aberta recarimba os créditos já lançados nela, parcelas inclusas', async () => {
+    const card = await newCard({ closingDay: 25, dueDay: 5 }); // aberta: dez
+    const base = {
+      ...expenseBase,
+      amount: 9_000,
+      date: '2026-12-20',
+      paymentMethod: 'credit' as const,
+      cardId: card.id,
+    };
+    const [single] = await svc.transactions.create({ ...base, amount: 5_000 });
+    const parcels = await svc.transactions.create({ ...base, installments: 3 });
+    await svc.cards.update(card.id, { closingDay: 15 }); // 15/12 > hoje (10/12): vale já para dezembro
+
+    const months = () =>
+      readState()
+        .transactions.filter((t) => t.cardId === card.id)
+        .map((t) => [t.installment?.n ?? 0, t.invoiceMonth]);
+    expect(months()).toEqual([
+      [0, '2027-01'],
+      [1, '2027-01'],
+      [2, '2027-02'],
+      [3, '2027-03'],
+    ]);
+    // compra nova no mesmo dia cai no mesmo lugar que a recarimbada
+    const [fresh] = await svc.transactions.create({ ...base, amount: 5_000 });
+    expect(fresh?.invoiceMonth).toBe(readState().transactions.find((t) => t.id === single?.id)?.invoiceMonth);
+    expect(parcels).toHaveLength(3);
+  });
+
   it('o que o serviço devolve é cópia: mexer no resultado não altera o estado', async () => {
     const cards = await svc.cards.list();
     cards.pop();
