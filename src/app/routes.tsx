@@ -11,7 +11,10 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     HydrateFallback: RouteLoading,
     children: [
-      { index: true, element: <PlaceholderPage title="Dashboard" /> },
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('@/features/dashboard/DashboardPage')).DashboardPage }),
+      },
       { path: 'cartoes', lazy: async () => ({ Component: (await import('@/features/cards/CardsPage')).CardsPage }) },
       {
         path: 'cartoes/:id',
