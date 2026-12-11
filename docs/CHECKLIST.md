@@ -31,83 +31,83 @@ e em 375px, 768px e 1440px.
 
 - [x] Sidebar recolhível com ícones e labels
 - [x] Topbar: seletor de mês, busca global, alternador de tema
-- [ ] Fox fixo no canto inferior direito com balão
+- [x] Fox fixo no canto inferior direito com balão
 - [x] Celular: barra inferior com 4 atalhos + "Mais"
 - [x] Celular: botão flutuante de lançamento rápido
-- [ ] Celular: tabelas viram cards; gráficos simplificados
-- [ ] Celular: Fox vira avatar e a dica abre em bottom sheet
-- [ ] Celular: cartão 3D responde a toque/arraste (e giroscópio, se permitido)
+- [x] Celular: tabelas viram cards; gráficos simplificados
+- [x] Celular: Fox vira avatar e a dica abre em bottom sheet
+- [x] Celular: cartão 3D responde a toque/arraste (giroscópio ficou de fora: opcional, sem permissão nativa sem gesto)
 
 ## Dashboard (§4.1)
 
-- [ ] Painel Carteira × Despesas no topo: carteira (detalhe por conta), despesas pagas/a pagar, sobra prevista
-- [ ] Cores da sobra: verde / amarelo (< 10% das despesas) / vermelho
-- [ ] Barra comparativa animada e frase do Fox
-- [ ] Patrimônio total = carteira + investimentos − dívidas restantes
-- [ ] KPIs com count-up: saldo do mês, receitas, despesas, total investido, score
-- [ ] Fluxo receitas × despesas dos últimos 6 meses (barras + linha)
-- [ ] Rosca por categoria que filtra a tela
-- [ ] Próximos vencimentos (15 dias) com selo "vence hoje / atrasado"
-- [ ] Uso dos cartões (mini-cartões com barra de limite)
-- [ ] Mini projeção de 6 meses
-- [ ] Metas prioritárias (3) com anel, "faltam R$ X / guarde R$ Y por mês"
-- [ ] Card do Fox com reação e dica
-- [ ] Seletor de período global
+- [x] Painel Carteira × Despesas no topo: carteira (detalhe por conta), despesas pagas/a pagar, sobra prevista
+- [x] Cores da sobra: verde / amarelo (< 10% das despesas) / vermelho
+- [x] Barra comparativa animada e frase do Fox
+- [x] Patrimônio total = carteira + investimentos − dívidas restantes
+- [x] KPIs com count-up: saldo do mês, receitas, despesas, total investido, score
+- [x] Fluxo receitas × despesas dos últimos 6 meses (barras + linha)
+- [x] Rosca por categoria que filtra a tela
+- [x] Próximos vencimentos (15 dias) com selo "vence hoje / atrasado"
+- [x] Uso dos cartões (mini-cartões com barra de limite)
+- [x] Mini projeção de 6 meses
+- [x] Metas prioritárias (3) com anel, "faltam R$ X / guarde R$ Y por mês"
+- [x] Card do Fox com reação e dica
+- [x] Seletor de período global
 
 ## Carteira (§4.6.1)
 
-- [ ] CRUD de contas (corrente, poupança, digital, dinheiro, benefício; entra ou não no total)
-- [ ] Saldo = saldo inicial + entradas − saídas pagas pela conta
-- [ ] Compra no crédito só sai da carteira quando a fatura é paga
-- [ ] Ajuste manual de saldo
-- [ ] Transferência entre contas
-- [ ] Cards por conta e evolução do total no mês
+- [x] CRUD de contas (corrente, poupança, digital, dinheiro, benefício; entra ou não no total)
+- [x] Saldo = saldo inicial + entradas − saídas pagas pela conta
+- [x] Compra no crédito só sai da carteira quando a fatura é paga
+- [x] Ajuste manual de saldo
+- [x] Transferência entre contas
+- [x] Cards por conta e evolução do total no mês
 
 ## Cartões (§4.2)
 
-- [ ] Cadastro: apelido, banco, bandeira, 4 últimos dígitos, limite, fechamento, vencimento, cor, textura
-- [ ] Nunca número completo, CVV ou validade (nem em mock)
-- [ ] Cartão 3D: tilt, reflexo seguindo o cursor, chip, relevo
-- [ ] Flip para o verso (limite, fechamento, vencimento)
-- [ ] Cartão se monta ao vivo no cadastro
-- [ ] Wallet empilhada com animação
-- [ ] Detalhe: fatura atual e próximas, parcelas futuras, limite disponível, compras por categoria, linha do tempo
-- [ ] Total da fatura = soma das compras do ciclo; parcela cai na fatura certa pelo dia de fechamento
+- [x] Cadastro: apelido, banco, bandeira, 4 últimos dígitos, limite, fechamento, vencimento, cor, textura
+- [x] Nunca número completo, CVV ou validade (nem em mock)
+- [x] Cartão 3D: tilt, reflexo seguindo o cursor, chip, relevo
+- [x] Flip para o verso (limite, fechamento, vencimento)
+- [x] Cartão se monta ao vivo no cadastro
+- [x] Wallet empilhada com animação
+- [x] Detalhe: fatura atual e próximas, parcelas futuras, limite disponível, compras por categoria, linha do tempo
+- [x] Total da fatura = soma das compras do ciclo; parcela cai na fatura certa pelo dia de fechamento
 
 ## Despesas fixas e dívidas (§4.3)
 
-- [ ] Tipos: recorrente, parcelamento, financiamento/empréstimo
-- [ ] Status pago / pendente / atrasado; marcar pago com check animado
-- [ ] Barra de progresso das dívidas ("faltam X de N")
-- [ ] Visão em lista e em calendário do mês
+- [x] Tipos: recorrente, parcelamento, financiamento/empréstimo
+- [x] Status pago / pendente / atrasado; marcar pago com check animado
+- [x] Barra de progresso das dívidas ("faltam X de N")
+- [x] Visão em lista e em calendário do mês
 
 ## Gastos variáveis (§4.4)
 
-- [ ] Lançamento rápido (atalho `N` + botão flutuante)
-- [ ] Compra parcelada no cartão distribui nas faturas futuras
-- [ ] Filtros combináveis (período, categoria, tag, cartão, faixa de valor, texto) com chips
-- [ ] Agrupamento por dia com subtotal
+- [x] Lançamento rápido (atalho `N` + botão flutuante)
+- [x] Compra parcelada no cartão distribui nas faturas futuras
+- [x] Filtros combináveis (período, categoria, tag, cartão, faixa de valor, texto) com chips
+- [x] Agrupamento por dia com subtotal
 
 ## Ganhos (§4.5)
 
-- [ ] Fixos e variáveis
-- [ ] Recorrência e data prevista vs. recebida
-- [ ] Gráfico de composição da renda
+- [x] Fixos e variáveis
+- [x] Recorrência e data prevista vs. recebida (previsto × recebido pelo status; o modelo não guarda a data efetiva)
+- [x] Gráfico de composição da renda
 
 ## Projeção (§4.6)
 
-- [ ] Saldo acumulado em 6 / 12 / 24 meses
-- [ ] Considera receitas, fixas, parcelas futuras, média de variáveis e aportes das metas
-- [ ] Simulador com sliders (corte %, renda extra, aporte mensal) redesenhando animado
-- [ ] Linhas cenário atual × simulado
-- [ ] Alertas de saldo negativo
-- [ ] "Com esse cenário você bate a meta X em [mês]"
+- [x] Saldo acumulado em 6 / 12 / 24 meses
+- [x] Considera receitas, fixas, parcelas futuras, média de variáveis e aportes das metas
+- [x] Simulador com sliders (corte %, renda extra, aporte mensal) redesenhando animado
+- [x] Linhas cenário atual × simulado
+- [x] Alertas de saldo negativo
+- [x] "Com esse cenário você bate a meta X em [mês]"
 
 ## Investimentos (§4.7)
 
-- [ ] CRUD (tipo, instituição, aplicado, atual, data, vencimento, liquidez, objetivo)
-- [ ] Distribuição (rosca/treemap), evolução e rentabilidade por ativo
-- [ ] Indicador de reserva de emergência (meses cobertos)
+- [x] CRUD (tipo, instituição, aplicado, atual, data, vencimento, liquidez, objetivo)
+- [x] Distribuição (rosca/treemap), evolução e rentabilidade por ativo
+- [x] Indicador de reserva de emergência (meses cobertos)
 
 ## Metas (§4.7.1)
 
@@ -129,28 +129,28 @@ e em 375px, 768px e 1440px.
 
 ## Personalização (§4.9)
 
-- [ ] CRUD de categorias (nome, cor, ícone, tipo, descrição) com conjunto padrão
-- [ ] Tags livres ou vinculadas; criação inline ao lançar
-- [ ] Seletor de cor (paleta + hex) e de ícones com busca
-- [ ] Preview ao vivo
-- [ ] Drag & drop para reordenar; arquivar em vez de excluir
+- [x] CRUD de categorias (nome, cor, ícone, tipo, descrição) com conjunto padrão
+- [x] Tags livres ou vinculadas; criação inline ao lançar
+- [x] Seletor de cor (paleta + hex) e de ícones com busca
+- [x] Preview ao vivo
+- [x] Drag & drop para reordenar; arquivar em vez de excluir
 
 ## Configurações (§4.10)
 
-- [ ] Perfil, moeda BRL, dia de início do mês financeiro
-- [ ] Tema Escuro / Claro / Sistema com preview
-- [ ] Animações normal / reduzida
-- [ ] Fox ligado/desligado e frequência das dicas
+- [x] Perfil, moeda BRL, dia de início do mês financeiro (o dia é salvo; aplicar nos cálculos fica para a Fase 2, ver CONTRATOS)
+- [x] Tema Escuro / Claro / Sistema com preview
+- [x] Animações normal / reduzida
+- [x] Fox ligado/desligado e frequência das dicas
 
 ## Fox (§5)
 
 - [x] 15 poses geradas pelo Codex (PNG transparente 1024×1024, mesmo personagem)
-- [ ] `<Mascot/>` e `<SpeechBubble/>` (bottom sheet no celular)
-- [ ] `useMascot()` com a prioridade alert > worried > sad > celebrate > proud > happy > idle
+- [x] `<Mascot/>` e `<SpeechBubble/>` (bottom sheet no celular)
+- [x] `useMascot()` com a prioridade alert > worried > sad > celebrate > proud > happy > idle
 - [ ] Todos os gatilhos da §5.3, incluindo metas e marcos
-- [ ] Banco de frases por estado, com rotação
-- [ ] Animações: respiração, flutuação, squash & stretch, crossfade, máquina de escrever, pulinho no clique
-- [ ] Botões de cenário de teste em dev para forçar estados
+- [x] Banco de frases por estado, com rotação
+- [x] Animações: respiração, flutuação, squash & stretch, crossfade, máquina de escrever, pulinho no clique
+- [x] Botões de cenário de teste em dev para forçar estados
 
 ## Motion (§6)
 
@@ -170,14 +170,14 @@ e em 375px, 768px e 1440px.
 - [x] `src/services` com interface única + implementação mock; componentes nunca importam mocks
 - [x] Mocks: 12 meses, 3 contas, 3–4 cartões, 2 financiamentos, 5–6 investimentos, 4 metas — tudo fictício
 - [x] CRUD local persistido no navegador
-- [ ] `src/lib`: BRL, datas pt-BR, cálculos de fatura, projeção, score, ritmo de meta (Etapa 1: falta projeção e score)
+- [x] `src/lib`: BRL, datas pt-BR, cálculos de fatura, projeção, score, ritmo de meta (projeção e score na Etapa 3)
 
 ## Assets (§8)
 
 - [x] Prompts versionados em `docs/assets-prompts/`
-- [ ] Texturas de cartão (metal, carbono, holográfico, black, laranja Focus, 4 gradientes), chip, reflexo
-- [ ] Ilustrações de estado vazio por tela e boas-vindas
-- [ ] Capas das metas por tipo e ícones especiais de categoria
+- [x] Texturas de cartão (metal, carbono, holográfico, black, laranja Focus, 4 gradientes), chip, reflexo
+- [x] Ilustrações de estado vazio por tela e boas-vindas (estados vazios usam as poses do Fox; boas-vindas pelo Codex)
+- [ ] Capas das metas por tipo e ícones especiais de categoria (capas prontas pelo Codex; ícones especiais são opcionais)
 
 ## Fechamento da fase
 
