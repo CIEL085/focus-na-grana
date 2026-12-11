@@ -1,13 +1,13 @@
 import { motion } from 'motion/react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 /**
  * Brilho laranja muito sutil no topo do conteúdo (§6, "Fundo"). Só decorativo.
  * Deriva devagar; com animações reduzidas fica parado. Mais discreto no tema claro.
  */
 export function AmbientGradient() {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   return (
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80 overflow-hidden">
       <motion.div

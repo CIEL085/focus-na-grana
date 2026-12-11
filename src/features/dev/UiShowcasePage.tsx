@@ -133,7 +133,6 @@ const themeOptions = [
 
 const motionOptions = [
   { value: 'system', label: 'Sistema' },
-  { value: 'normal', label: 'Normal' },
   { value: 'reduce', label: 'Reduzida' },
 ] as const;
 
@@ -797,7 +796,7 @@ export function UiShowcasePage() {
             <CardContent className="flex flex-wrap items-center gap-6">
               <ProgressRing label="Progresso da meta" value={progress}>
                 <span className="font-display text-lg font-semibold">
-                  <CountUp value={progress} format={formatPercent} duration={0.9} />
+                  <CountUp value={progress} format={formatPercent} />
                 </span>
               </ProgressRing>
               <ProgressRing label="Score" value={82} size={72} thickness={6} tone="success">

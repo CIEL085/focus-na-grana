@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Link, NavLink, useLocation } from 'react-router';
 
 import { BrandMark, cn, springs, Tooltip } from '@/components/ui';
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { matchesNavItem, navGroups } from './nav-items';
 
@@ -17,7 +17,7 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggle, overlay, onNavigate }: SidebarProps) {
   const { pathname } = useLocation();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
 
   return (
     <aside

@@ -8,12 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import {
   isThemePreference,
   THEME_STORAGE_KEY,
   ThemeContext,
+  themePreferenceFromStorageEvent,
   type ResolvedTheme,
   type ThemeContextValue,
   type ThemePreference,
@@ -52,7 +53,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => window.matchMedia(DARK_QUERY).matches,
     () => true,
   );
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useReducedMotionEffective();
 
   const resolvedTheme: ResolvedTheme = preference === 'system' ? (systemDark ? 'dark' : 'light') : preference;
 
@@ -71,11 +72,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.dataset.theme = resolvedTheme;
   }, [resolvedTheme, reducedMotion]);
 
-  // Outra aba trocou o tema
+  // Outra aba trocou o tema ou limpou o storage
   useEffect(() => {
     function onStorage(event: StorageEvent) {
-      if (event.key !== THEME_STORAGE_KEY) return;
-      setPreferenceState(isThemePreference(event.newValue) ? event.newValue : 'system');
+      const next = themePreferenceFromStorageEvent(event.key, event.newValue);
+      if (next !== null) setPreferenceState(next);
     }
     window.addEventListener('storage', onStorage);
     return () => {

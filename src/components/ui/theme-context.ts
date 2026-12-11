@@ -10,6 +10,16 @@ export function isThemePreference(value: unknown): value is ThemePreference {
   return value === 'dark' || value === 'light' || value === 'system';
 }
 
+/**
+ * Preferência que um evento `storage` (outra aba) impõe, ou `null` se o evento não é do tema.
+ * `key === null` é o `localStorage.clear()`: a preferência salva sumiu, então volta ao padrão 'system'.
+ */
+export function themePreferenceFromStorageEvent(key: string | null, newValue: string | null): ThemePreference | null {
+  if (key === null) return 'system';
+  if (key !== THEME_STORAGE_KEY) return null;
+  return isThemePreference(newValue) ? newValue : 'system';
+}
+
 export interface ThemeContextValue {
   /** O que a pessoa escolheu (Escuro, Claro ou Sistema). */
   preference: ThemePreference;

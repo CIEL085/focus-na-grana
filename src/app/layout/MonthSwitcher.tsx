@@ -1,16 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { cn, IconButton, Tooltip } from '@/components/ui';
-import { currentMonth, usePeriod, type MonthKey } from '@/stores/period';
-
-// shortcut: formatação local até o src/lib (agente de dados) publicar o formatador de mês pt-BR
-const monthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
-const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
-
-function monthToDate(month: MonthKey): Date {
-  const [year, m] = month.split('-').map(Number);
-  return new Date(year ?? 1970, (m ?? 1) - 1, 1);
-}
+import { monthLabel, monthLabelShort } from '@/lib/dates';
+import { currentMonth, usePeriod } from '@/stores/period';
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -23,9 +15,9 @@ export function MonthSwitcher({ className }: { className?: string }) {
   const nextMonth = usePeriod((s) => s.nextMonth);
   const resetToCurrentMonth = usePeriod((s) => s.resetToCurrentMonth);
 
-  const date = monthToDate(month);
-  const longLabel = capitalize(monthFormatter.format(date));
-  const shortLabel = capitalize(shortMonthFormatter.format(date).replace('.', ''));
+  // "Dezembro de 2026" / "Dez/26": formatação pt-BR centralizada em src/lib
+  const longLabel = capitalize(monthLabel(month));
+  const shortLabel = capitalize(monthLabelShort(month));
   const isCurrent = month === currentMonth();
 
   const label = (

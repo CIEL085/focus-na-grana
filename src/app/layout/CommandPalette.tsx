@@ -1,5 +1,5 @@
 import { CornerDownLeft, Search } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { cn, Dialog, DialogContent, DialogDescription, DialogTitle, Kbd } from '@/components/ui';
@@ -55,6 +55,12 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
 
   const safeIndex = Math.min(activeIndex, Math.max(results.length - 1, 0));
   const active = results[safeIndex];
+  const activeId = active ? `${listId}-${active.to}` : undefined;
+
+  // O foco fica no campo (aria-activedescendant); a lista rola até a opção ativa
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeId]);
 
   function go(to: string) {
     onDone();
@@ -75,7 +81,7 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
           aria-expanded="true"
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={active ? `${listId}-${active.to}` : undefined}
+          aria-activedescendant={activeId}
           aria-label="Buscar telas"
           placeholder="Buscar telas…"
           value={query}

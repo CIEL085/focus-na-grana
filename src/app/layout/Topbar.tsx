@@ -53,6 +53,16 @@ export function Topbar({ onOpenSearch, onQuickAdd }: TopbarProps) {
             <ThemeMenu />
           </div>
 
+          {/* Celular usa o botão flutuante; tablet, o ícone; desktop, o botão com texto */}
+          <IconButton
+            label="Lançamento rápido"
+            variant="primary"
+            size="sm"
+            onClick={onQuickAdd}
+            className="hidden sm:inline-flex lg:hidden"
+          >
+            <Plus aria-hidden />
+          </IconButton>
           <Button size="sm" icon={<Plus aria-hidden />} onClick={onQuickAdd} className="hidden lg:inline-flex">
             Lançar
           </Button>

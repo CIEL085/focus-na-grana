@@ -4,20 +4,20 @@ import type { ComponentProps } from 'react';
 import { cn } from './cn';
 
 /*
- * As cores de status do tema claro (success/warning/info) não passam 4,5:1 em texto pequeno.
- * Por isso o texto do badge é sempre text-primary e a cor vem do fundo tingido + ponto.
+ * Texto de status usa os tokens *-text (AA nos dois temas sobre fundo tingido de 12%).
+ * O fundo tingido fica em 12% para não sair da faixa validada; o ponto usa a cor cheia.
  */
 const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip px-2.5 py-0.5 text-xs font-medium text-primary',
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-chip px-2.5 py-0.5 text-xs font-medium',
   {
     variants: {
       tone: {
-        neutral: 'bg-primary/8',
-        brand: 'bg-brand-500/14',
-        success: 'bg-success/14',
-        warning: 'bg-warning/18',
-        danger: 'bg-danger/14',
-        info: 'bg-info/14',
+        neutral: 'bg-primary/8 text-primary',
+        brand: 'bg-brand-500/14 text-primary',
+        success: 'bg-success/12 text-success-text',
+        warning: 'bg-warning/12 text-warning-text',
+        danger: 'bg-danger/12 text-danger-text',
+        info: 'bg-info/12 text-info-text',
       },
     },
     defaultVariants: { tone: 'neutral' },

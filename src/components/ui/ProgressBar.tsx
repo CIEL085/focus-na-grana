@@ -1,10 +1,10 @@
 import { motion } from 'motion/react';
 import { Progress } from 'radix-ui';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { cn } from './cn';
-import { easeOut } from './motion';
+import { durations, easeOut } from './motion';
 
 export type ProgressTone = 'brand' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -38,7 +38,7 @@ export function ProgressBar({
   valueText,
   className,
 }: ProgressBarProps) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   const safeMax = max > 0 ? max : 1;
   const clamped = Math.min(Math.max(value, 0), safeMax);
   const ratio = clamped / safeMax;
@@ -60,7 +60,7 @@ export function ProgressBar({
           className={cn('h-full w-full origin-left rounded-full', progressToneClasses[tone])}
           initial={{ scaleX: reduced ? ratio : 0 }}
           animate={{ scaleX: ratio }}
-          transition={reduced ? { duration: 0 } : { duration: 0.7, ease: easeOut }}
+          transition={reduced ? { duration: 0 } : { duration: durations.slow, ease: easeOut }}
         />
       </Progress.Indicator>
     </Progress.Root>
