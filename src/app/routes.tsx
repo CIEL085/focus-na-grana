@@ -2,7 +2,6 @@ import { createBrowserRouter } from 'react-router';
 
 import { RootLayout } from '@/app/layout/RootLayout';
 import { PlaceholderPage } from '@/app/PlaceholderPage';
-import { UiShowcasePage } from '@/features/dev/UiShowcasePage';
 
 /** Mapa de telas (§3). Cada etapa troca o placeholder pela página da feature. */
 export const router = createBrowserRouter([
@@ -11,8 +10,11 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { index: true, element: <PlaceholderPage title="Dashboard" /> },
-      { path: 'cartoes', element: <PlaceholderPage title="Cartões" /> },
-      { path: 'cartoes/:id', element: <PlaceholderPage title="Detalhe do cartão" /> },
+      { path: 'cartoes', lazy: async () => ({ Component: (await import('@/features/cards/CardsPage')).CardsPage }) },
+      {
+        path: 'cartoes/:id',
+        lazy: async () => ({ Component: (await import('@/features/cards/CardDetailPage')).CardDetailPage }),
+      },
       { path: 'fixas', element: <PlaceholderPage title="Despesas fixas e dívidas" /> },
       { path: 'variaveis', element: <PlaceholderPage title="Gastos variáveis" /> },
       { path: 'ganhos', element: <PlaceholderPage title="Ganhos" /> },
@@ -24,7 +26,14 @@ export const router = createBrowserRouter([
       { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },
       { path: 'personalizar', element: <PlaceholderPage title="Personalizar" /> },
       { path: 'configuracoes', element: <PlaceholderPage title="Configurações" /> },
-      ...(import.meta.env.DEV ? [{ path: 'dev/ui', element: <UiShowcasePage /> }] : []),
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: 'dev/ui',
+              lazy: async () => ({ Component: (await import('@/features/dev/UiShowcasePage')).UiShowcasePage }),
+            },
+          ]
+        : []),
       { path: '*', element: <PlaceholderPage title="Página não encontrada" /> },
     ],
   },
