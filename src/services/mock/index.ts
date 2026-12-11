@@ -25,4 +25,4 @@ export function createMockServices(): Services {
   };
 }
 
-export { configureMock, resetMockData, STORAGE_KEY } from './store';
+export { configureMock, resetMockData, STORAGE_KEY, subscribeToExternalChanges } from './store';

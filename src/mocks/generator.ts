@@ -14,7 +14,7 @@
  */
 import { accountBalanceEvents } from '@/lib/balances';
 import { addMonthsToMonth, dateInMonth, daysInMonth, monthOf, todayISO } from '@/lib/dates';
-import { dueDateFor, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
+import { dueDateFor, invoiceMonthFor, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
 import { splitInstallments } from '@/lib/money';
 import type {
   Account,
@@ -35,7 +35,7 @@ import type {
 } from '@/types/entities';
 
 import { CAT, DEFAULT_CATEGORIES, DEFAULT_TAGS, DEFAULT_TIPS, TAG } from './catalog';
-import { createRng } from './prng';
+import { createRng, seedUuid } from './prng';
 
 export const MOCK_SEED = 20_260_101;
 
@@ -46,32 +46,32 @@ export interface GenerateOptions {
 }
 
 export const ACC = {
-  checking: 'acc-corrente',
-  savings: 'acc-poupanca',
-  cash: 'acc-dinheiro',
+  checking: seedUuid('acc-corrente'),
+  savings: seedUuid('acc-poupanca'),
+  cash: seedUuid('acc-dinheiro'),
 } as const;
 
 export const CARD = {
-  aurora: 'card-aurora',
-  nuvem: 'card-nuvem',
-  verde: 'card-verde',
-  agil: 'card-agil',
+  aurora: seedUuid('card-aurora'),
+  nuvem: seedUuid('card-nuvem'),
+  verde: seedUuid('card-verde'),
+  agil: seedUuid('card-agil'),
 } as const;
 
-export const DEBT = { car: 'debt-carro', student: 'debt-estudos' } as const;
+export const DEBT = { car: seedUuid('debt-carro'), student: seedUuid('debt-estudos') } as const;
 export const INV = {
-  reserve: 'inv-reserva',
-  cdb: 'inv-cdb',
-  treasury: 'inv-tesouro',
-  lci: 'inv-lci',
-  reits: 'inv-fundo-imobiliario',
-  stocks: 'inv-acoes',
+  reserve: seedUuid('inv-reserva'),
+  cdb: seedUuid('inv-cdb'),
+  treasury: seedUuid('inv-tesouro'),
+  lci: seedUuid('inv-lci'),
+  reits: seedUuid('inv-fundo-imobiliario'),
+  stocks: seedUuid('inv-acoes'),
 } as const;
 export const GOAL = {
-  trip: 'goal-viagem',
-  laptop: 'goal-entrada',
-  reserve: 'goal-reserva',
-  carPayoff: 'goal-quitar-carro',
+  trip: seedUuid('goal-viagem'),
+  laptop: seedUuid('goal-entrada'),
+  reserve: seedUuid('goal-reserva'),
+  carPayoff: seedUuid('goal-quitar-carro'),
 } as const;
 
 const pad = (n: number, size = 4) => String(n).padStart(size, '0');
@@ -168,8 +168,10 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     method !== 'credit' && date < today ? 'paid' : 'pending';
 
   function addTx(spec: TxSpec): Transaction {
+    const creditCard =
+      spec.paymentMethod === 'credit' && spec.cardId !== undefined ? cardById.get(spec.cardId) : undefined;
     const tx: Transaction = {
-      id: `tx-${pad(++txSeq)}`,
+      id: seedUuid(`tx-${pad(++txSeq)}`),
       kind: spec.kind,
       amount: spec.amount,
       date: spec.date,
@@ -184,6 +186,10 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       ...(spec.installment !== undefined && { installment: spec.installment }),
       ...(spec.purchaseId !== undefined && { purchaseId: spec.purchaseId }),
       ...(spec.debtId !== undefined && { debtId: spec.debtId }),
+      // Mês da fatura gravado na criação, como o serviço faz (a fatura fechada não muda se o fechamento mudar).
+      ...(creditCard && {
+        invoiceMonth: invoiceMonthFor(spec.date, creditCard.closingDay, (spec.installment?.n ?? 1) - 1),
+      }),
     };
     transactions.push(tx);
     return tx;
@@ -194,7 +200,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     spec: Omit<TxSpec, 'kind' | 'paymentMethod' | 'accountId' | 'amount'> & { total: number; installments: number },
   ): void {
     const { total, installments, ...rest } = spec;
-    const purchaseId = installments > 1 ? `purchase-${pad(++purchaseSeq)}` : undefined;
+    const purchaseId = installments > 1 ? seedUuid(`purchase-${pad(++purchaseSeq)}`) : undefined;
     splitInstallments(total, installments).forEach((amount, i) => {
       addTx({
         ...rest,
@@ -705,7 +711,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     const toSavings = dateInMonth(m, 6);
     if (toSavings < today) {
       transfers.push({
-        id: `trf-${pad(transfers.length + 1)}`,
+        id: seedUuid(`trf-${pad(transfers.length + 1)}`),
         fromAccountId: ACC.checking,
         toAccountId: ACC.savings,
         amount: 80_000,
@@ -716,7 +722,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     const withdraw = dateInMonth(m, 3);
     if (withdraw < today && Number(m.slice(5, 7)) % 2 === 0) {
       transfers.push({
-        id: `trf-${pad(transfers.length + 1)}`,
+        id: seedUuid(`trf-${pad(transfers.length + 1)}`),
         fromAccountId: ACC.checking,
         toAccountId: ACC.cash,
         amount: 30_000,
@@ -727,7 +733,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     const yieldDate = dateInMonth(m, 1);
     if (yieldDate < today) {
       balanceAdjustments.push({
-        id: `adj-${pad(balanceAdjustments.length + 1)}`,
+        id: seedUuid(`adj-${pad(balanceAdjustments.length + 1)}`),
         accountId: ACC.savings,
         amount: rng.int(9_000, 13_500),
         date: yieldDate,
@@ -754,7 +760,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     );
     const amount = invoiceTxs.reduce((sum, t) => sum + t.amount, 0);
     invoicePayments.push({
-      id: `pay-${pad(invoicePayments.length + 1)}`,
+      id: seedUuid(`pay-${pad(invoicePayments.length + 1)}`),
       cardId,
       accountId: ACC.checking,
       invoiceMonth,
@@ -843,7 +849,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
   const goalContributions: GoalContribution[] = [];
   const addContribution = (goalId: string, amount: number, date: IsoDate, note?: string): void => {
     goalContributions.push({
-      id: `gc-${pad(goalContributions.length + 1)}`,
+      id: seedUuid(`gc-${pad(goalContributions.length + 1)}`),
       goalId,
       amount,
       date: clampToToday(date),
@@ -863,11 +869,12 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     addContribution(GOAL.laptop, 40_000, dateInMonth(addMonthsToMonth(currentMonth, off), 5), 'Aporte automático');
   }
 
+  // Prazo = vencimento da ÚLTIMA parcela do financiamento (a mesma agenda usada para gerar as parcelas).
   const carDebt = debts.find((d) => d.id === DEBT.car);
-  const carEnd = dateInMonth(
-    addMonthsToMonth(currentMonth, (carDebt ? carDebt.installmentsTotal - carDebt.installmentsPaid : 14) - 1),
-    10,
-  );
+  const carSpec = debtSpecs.find((d) => d.id === DEBT.car);
+  const carEnd = carSpec
+    ? dateInMonth(addMonthsToMonth(currentMonth, carSpec.startOffset + carSpec.total - 1), carSpec.dueDay)
+    : dateInMonth(addMonthsToMonth(currentMonth, 14), 10);
 
   const goals: Goal[] = [
     {

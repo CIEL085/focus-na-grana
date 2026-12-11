@@ -4,21 +4,23 @@
  */
 import type { Category, Tag, Tip } from '@/types/entities';
 
+import { seedUuid } from './prng';
+
 export const CAT = {
-  moradia: 'cat-moradia',
-  alimentacao: 'cat-alimentacao',
-  transporte: 'cat-transporte',
-  lazer: 'cat-lazer',
-  saude: 'cat-saude',
-  educacao: 'cat-educacao',
-  assinaturas: 'cat-assinaturas',
-  compras: 'cat-compras',
-  financiamentos: 'cat-financiamentos',
-  outros: 'cat-outros',
-  salario: 'cat-salario',
-  freelas: 'cat-freelas',
-  extras: 'cat-extras',
-  investimentos: 'cat-investimentos',
+  moradia: seedUuid('cat-moradia'),
+  alimentacao: seedUuid('cat-alimentacao'),
+  transporte: seedUuid('cat-transporte'),
+  lazer: seedUuid('cat-lazer'),
+  saude: seedUuid('cat-saude'),
+  educacao: seedUuid('cat-educacao'),
+  assinaturas: seedUuid('cat-assinaturas'),
+  compras: seedUuid('cat-compras'),
+  financiamentos: seedUuid('cat-financiamentos'),
+  outros: seedUuid('cat-outros'),
+  salario: seedUuid('cat-salario'),
+  freelas: seedUuid('cat-freelas'),
+  extras: seedUuid('cat-extras'),
+  investimentos: seedUuid('cat-investimentos'),
 } as const;
 
 const category = (
@@ -65,18 +67,18 @@ export const DEFAULT_CATEGORIES: Category[] = [
 ];
 
 export const TAG = {
-  ifood: 'tag-ifood',
-  mercado: 'tag-mercado',
-  restaurante: 'tag-restaurante',
-  padaria: 'tag-padaria',
-  uber: 'tag-uber',
-  combustivel: 'tag-combustivel',
-  streaming: 'tag-streaming',
-  farmacia: 'tag-farmacia',
-  cinema: 'tag-cinema',
-  viagem: 'tag-viagem',
-  parcelado: 'tag-parcelado',
-  essencial: 'tag-essencial',
+  ifood: seedUuid('tag-ifood'),
+  mercado: seedUuid('tag-mercado'),
+  restaurante: seedUuid('tag-restaurante'),
+  padaria: seedUuid('tag-padaria'),
+  uber: seedUuid('tag-uber'),
+  combustivel: seedUuid('tag-combustivel'),
+  streaming: seedUuid('tag-streaming'),
+  farmacia: seedUuid('tag-farmacia'),
+  cinema: seedUuid('tag-cinema'),
+  viagem: seedUuid('tag-viagem'),
+  parcelado: seedUuid('tag-parcelado'),
+  essencial: seedUuid('tag-essencial'),
 } as const;
 
 const tag = (id: string, name: string, color: string, categoryId?: string): Tag =>
@@ -97,10 +99,10 @@ export const DEFAULT_TAGS: Tag[] = [
   tag(TAG.essencial, 'essencial', '#22C55E'),
 ];
 
-const tip = (n: number, title: string, body: string, tags: string[], triggerStatus?: Tip['triggerStatus']): Tip =>
-  triggerStatus === undefined
-    ? { id: `tip-${String(n).padStart(2, '0')}`, title, body, tags }
-    : { id: `tip-${String(n).padStart(2, '0')}`, title, body, tags, triggerStatus };
+const tip = (n: number, title: string, body: string, tags: string[], triggerStatus?: Tip['triggerStatus']): Tip => {
+  const id = seedUuid(`tip-${String(n).padStart(2, '0')}`);
+  return triggerStatus === undefined ? { id, title, body, tags } : { id, title, body, tags, triggerStatus };
+};
 
 /** Conteúdo educativo e genérico: não é recomendação de compra de nenhum ativo. */
 export const DEFAULT_TIPS: Tip[] = [

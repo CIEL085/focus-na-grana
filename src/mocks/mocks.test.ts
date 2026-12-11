@@ -11,6 +11,7 @@ import {
   walletTotal,
 } from '@/lib';
 import type { AppData } from '@/types';
+import { appDataSchema } from '@/types/schemas';
 
 import { generateMockData } from './generator';
 
@@ -83,6 +84,55 @@ describe('mocks: forma geral', () => {
     for (const tag of ['ifood', 'mercado', 'restaurante', 'uber']) {
       expect(data.tags.some((t) => t.name === tag)).toBe(true);
     }
+  });
+
+  it('todos os IDs são UUID (como os criados pelo app), únicos e estáveis entre gerações', () => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const entities = [
+      ...data.accounts,
+      ...data.cards,
+      ...data.categories,
+      ...data.tags,
+      ...data.transactions,
+      ...data.debts,
+      ...data.investments,
+      ...data.goals,
+      ...data.goalContributions,
+      ...data.tips,
+      ...data.transfers,
+      ...data.balanceAdjustments,
+      ...data.invoicePayments,
+    ];
+    const ids = entities.map((e) => e.id);
+    for (const id of ids) expect(id).toMatch(uuid);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const t of data.transactions) if (t.purchaseId !== undefined) expect(t.purchaseId).toMatch(uuid);
+    expect(generateMockData({ today: '2027-03-05' }).accounts.map((a) => a.id)).toEqual(data.accounts.map((a) => a.id));
+  });
+
+  it('o seed passa na validação do estado persistido, em várias datas âncora', () => {
+    for (const today of ANCHORS) {
+      const result = appDataSchema.safeParse(generateMockData({ today }));
+      expect(result.success, today).toBe(true);
+    }
+  });
+
+  it('compras no crédito já nascem com o mês da fatura gravado', () => {
+    const credit = data.transactions.filter((t) => t.paymentMethod === 'credit');
+    expect(credit.length).toBeGreaterThan(0);
+    for (const t of credit) {
+      const card = data.cards.find((c) => c.id === t.cardId);
+      expect(t.invoiceMonth).toBe(expectedInvoiceMonth(t.date, card?.closingDay ?? 1, (t.installment?.n ?? 1) - 1));
+    }
+  });
+
+  it('o prazo da meta do carro é o vencimento da ÚLTIMA parcela do financiamento', () => {
+    const car = data.goals.find((g) => g.linkedDebtId !== undefined);
+    // 48 parcelas, a 1ª há 34 meses: a 48ª vence 13 meses depois de dez/2026, no dia 10.
+    expect(car?.deadline).toBe('2028-01-10');
+    // a agenda anda junto com a data âncora (a 1ª parcela é sempre 34 meses antes do mês atual)
+    const later = generateMockData({ today: '2027-01-01' });
+    expect(later.goals.find((g) => g.linkedDebtId !== undefined)?.deadline).toBe('2028-02-10');
   });
 
   it('cartões guardam só os 4 últimos dígitos', () => {

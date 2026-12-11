@@ -50,6 +50,43 @@ function scheduleFor(debt: Debt): Transaction[] {
   );
 }
 
+/**
+ * Próxima parcela DEPOIS da última já lançada (nunca repete um vencimento): mês seguinte ao do último
+ * lançamento da dívida, numerada a partir do maior número existente.
+ */
+function nextInstallmentTx(debt: Debt, transactions: readonly Transaction[]): Transaction {
+  const own = transactions.filter((t) => t.debtId === debt.id);
+  const lastDate = own.map((t) => t.date).sort((a, b) => b.localeCompare(a))[0];
+  const month = lastDate === undefined ? monthOf(nextDueDate(debt.dueDay)) : addMonthsToMonth(monthOf(lastDate), 1);
+  const lastNumber = Math.max(debt.installmentsPaid, ...own.map((t) => t.installment?.n ?? 0));
+  return installmentTx(debt, dateInMonth(month, debt.dueDay), debt.type === 'recurring' ? undefined : lastNumber + 1);
+}
+
+/**
+ * Deixa as parcelas PENDENTES coerentes com a dívida: sobram exatamente `total − pagas` (as pagas ficam como estão),
+ * renumeradas em sequência; se faltam, lança as próximas depois da última. Recorrente não tem número finito.
+ */
+function reconcilePending(debt: Debt, transactions: readonly Transaction[]): Transaction[] {
+  const isPending = (t: Transaction): boolean => t.debtId === debt.id && t.status !== 'paid';
+  if (debt.type === 'recurring') {
+    return transactions.map((t) =>
+      isPending(t) ? { ...omitKey(t, 'installment'), recurrence: { frequency: 'monthly' as const } } : t,
+    );
+  }
+  const remaining = Math.max(0, debt.installmentsTotal - debt.installmentsPaid);
+  const keptPending = transactions
+    .filter(isPending)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, remaining)
+    .map((t, i) => ({
+      ...omitKey(t, 'recurrence'),
+      installment: { n: debt.installmentsPaid + i + 1, total: debt.installmentsTotal },
+    }));
+  const result = [...transactions.filter((t) => !isPending(t)), ...keptPending];
+  for (let i = keptPending.length; i < remaining; i++) result.push(nextInstallmentTx(debt, result));
+  return result;
+}
+
 function assertCategory(state: AppData, categoryId: string): void {
   const category = state.categories.find((c) => c.id === categoryId);
   if (!category) throw new ValidationError([{ path: 'categoryId', message: 'Categoria não encontrada.' }]);
@@ -110,8 +147,15 @@ export function createDebtsService(): DebtsService {
         parseInput(debtInputSchema, check);
         assertCategory(state, next.categoryId);
 
+        const linkedGoal = state.goals.some((g) => g.linkedDebtId === id && g.status !== 'archived');
+        if (linkedGoal && (next.type === 'recurring' || next.installmentsTotal < 1)) {
+          throw new ConflictError(
+            'Há uma meta vinculada: a dívida precisa continuar com um total de parcelas definido.',
+          );
+        }
+
         // Parcelas ainda não pagas acompanham o novo valor, vencimento e categoria.
-        const transactions = state.transactions.map((t) =>
+        const updated = state.transactions.map((t) =>
           t.debtId === id && t.status !== 'paid'
             ? {
                 ...t,
@@ -122,7 +166,11 @@ export function createDebtsService(): DebtsService {
               }
             : t,
         );
-        writeState({ ...state, debts: replaceById(state.debts, next), transactions });
+        writeState({
+          ...state,
+          debts: replaceById(state.debts, next),
+          transactions: reconcilePending(next, updated),
+        });
         return next;
       }),
 
@@ -150,7 +198,7 @@ export function createDebtsService(): DebtsService {
         findById(state.debts, debtId, 'Dívida');
         return state.transactions
           .filter((t) => t.debtId === debtId)
-          .map(viewTransaction)
+          .map((t) => viewTransaction(state, t))
           .sort((a, b) => a.date.localeCompare(b.date));
       }),
 
@@ -166,9 +214,8 @@ export function createDebtsService(): DebtsService {
           .filter((t) => t.debtId === debt.id && t.status !== 'paid')
           .sort((a, b) => a.date.localeCompare(b.date))[0];
         if (!target) {
-          // Sem parcela lançada: cria a próxima no vencimento seguinte.
-          const created = scheduleFor(debt)[0];
-          if (!created) throw new ConflictError('Não há parcela para pagar.');
+          // Sem parcela pendente: lança a seguinte, depois da última já lançada.
+          const created = nextInstallmentTx(debt, state.transactions);
           state = { ...state, transactions: [...state.transactions, created] };
           target = created;
         }
@@ -176,7 +223,7 @@ export function createDebtsService(): DebtsService {
         writeState(next);
         return {
           debt: findById(next.debts, debt.id, 'Dívida'),
-          transaction: viewTransaction(findById(next.transactions, target.id, 'Lançamento')),
+          transaction: viewTransaction(next, findById(next.transactions, target.id, 'Lançamento')),
         };
       }),
   };

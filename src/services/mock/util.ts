@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 
+import { isYearMonth } from '@/lib/dates';
+
 import { NotFoundError, ValidationError } from '../errors';
 
 /** Valida a entrada com o schema e devolve o resultado tipado, ou lança `ValidationError`. */
@@ -42,4 +44,9 @@ export function withoutUndefined<T extends object>(value: T): T {
 /** Cópia do objeto sem uma chave (alternativa a desestruturar só para descartar). */
 export function omitKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
   return Object.fromEntries(Object.entries(value).filter(([k]) => k !== key)) as Omit<T, K>;
+}
+
+/** Garante um mês `AAAA-MM` válido (senão `ValidationError`, nunca `RangeError`). */
+export function assertMonth(month: string): void {
+  if (!isYearMonth(month)) throw new ValidationError([{ path: 'month', message: 'Mês inválido (use AAAA-MM).' }]);
 }

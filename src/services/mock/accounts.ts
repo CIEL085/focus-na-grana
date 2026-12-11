@@ -1,4 +1,4 @@
-import { accountBalance, walletTotal } from '@/lib/balances';
+import { accountBalance, accountBalanceAt, walletTotal } from '@/lib/balances';
 import type { Account, BalanceAdjustment, Transfer } from '@/types/entities';
 import {
   accountInputSchema,
@@ -80,14 +80,16 @@ export function createAccountsService(): AccountsService {
         const data = parseInput(balanceAdjustInputSchema, input);
         const state = readState();
         const account = findById(state.accounts, data.accountId, 'Conta');
-        const difference = data.actualBalance - accountBalance(account, state);
+        const date = data.date ?? today();
+        // O saldo informado vale NA DATA do ajuste: compara com o saldo daquele dia, não com o de hoje.
+        const difference = data.actualBalance - accountBalanceAt(account, state, date);
         if (difference === 0)
           throw new ValidationError([{ path: 'actualBalance', message: 'O saldo informado já é o saldo atual.' }]);
         const adjustment: BalanceAdjustment = {
           id: newId(),
           accountId: account.id,
           amount: difference,
-          date: data.date ?? today(),
+          date,
           ...(data.note !== undefined && data.note !== '' && { note: data.note }),
         };
         writeState({ ...state, balanceAdjustments: [...state.balanceAdjustments, adjustment] });

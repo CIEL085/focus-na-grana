@@ -30,3 +30,28 @@ export function createRng(seed: number): Rng {
     },
   };
 }
+
+/** Hash de 32 bits (FNV-1a com base e primo configuráveis). */
+function hash32(text: string, basis: number, prime: number): number {
+  let h = basis >>> 0;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, prime) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/**
+ * UUID v4 determinístico a partir de uma chave: a mesma chave sempre dá o mesmo UUID.
+ * Usado nos IDs do seed (mesmo formato dos IDs criados pelo app, `crypto.randomUUID()`).
+ * Cada metade dos 128 bits sai de um PRNG semeado por um hash diferente da chave.
+ */
+export function seedUuid(key: string): string {
+  const high = createRng(hash32(key, 2_166_136_261, 16_777_619));
+  const low = createRng(hash32(key, 0x9e3779b1, 0x85ebca6b));
+  const bytes = Array.from({ length: 16 }, (_, i) => (i < 8 ? high : low).int(0, 255));
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40; // versão 4
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80; // variante RFC 4122
+  const hex = bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}

@@ -64,6 +64,17 @@ export function accountBalance(account: Pick<Account, 'id' | 'initialBalance'>, 
   return accountBalanceEvents(account.id, ledger).reduce((sum, e) => sum + e.delta, account.initialBalance);
 }
 
+/** Saldo da conta ao fim do dia `date` (só movimentos até essa data). */
+export function accountBalanceAt(
+  account: Pick<Account, 'id' | 'initialBalance'>,
+  ledger: LedgerData,
+  date: IsoDate,
+): Cents {
+  return accountBalanceEvents(account.id, ledger)
+    .filter((e) => e.date <= date)
+    .reduce((sum, e) => sum + e.delta, account.initialBalance);
+}
+
 /** Soma dos saldos das contas que entram na carteira (não arquivadas). */
 export function walletTotal(accounts: readonly Account[], ledger: LedgerData): Cents {
   return accounts
@@ -192,6 +203,9 @@ export function netWorth(
 
 /** Média das despesas totais dos `months` meses que terminam em `endMonth` (inclusive). */
 export function averageMonthlyExpenses(endMonth: YearMonth, months: number, data: SummaryData, today?: IsoDate): Cents {
+  if (!Number.isInteger(months) || months < 1) {
+    throw new RangeError('A quantidade de meses deve ser um inteiro maior que zero.');
+  }
   let sum = 0;
   for (let i = 0; i < months; i++) {
     sum += monthSummary(addMonthsToMonth(endMonth, -i), data, today).expenses.total;

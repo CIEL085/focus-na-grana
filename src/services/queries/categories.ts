@@ -81,7 +81,12 @@ export function useUpdateTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { id: string; patch: TagUpdate }) => services.tags.update(vars.id, vars.patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tags.all }),
+    // A busca de lançamentos também casa pelo nome da tag: renomear muda o resultado.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tags.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all }),
+      ]),
   });
 }
 

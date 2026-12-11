@@ -6,4 +6,5 @@ export * from './goals';
 export * from './investments';
 export * from './keys';
 export * from './misc';
+export * from './sync';
 export * from './transactions';

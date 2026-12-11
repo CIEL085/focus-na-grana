@@ -1,6 +1,6 @@
 import { monthOf } from '@/lib/dates';
-import { findInvoicePayment, invoiceMonthFor } from '@/lib/invoices';
-import { splitInstallments } from '@/lib/money';
+import { findInvoicePayment, invoiceMonthFor, withInvoiceMonth } from '@/lib/invoices';
+import { formatBRL, splitInstallments } from '@/lib/money';
 import type { AppData, Transaction } from '@/types/entities';
 import {
   markPaidInputSchema,
@@ -19,7 +19,7 @@ import {
   viewTransaction,
 } from './ledger';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, parseInput } from './util';
 
 const asArray = <T>(value: T | readonly T[] | undefined): readonly T[] | undefined =>
   value === undefined ? undefined : Array.isArray(value) ? (value as readonly T[]) : [value as T];
@@ -82,6 +82,23 @@ function asInput(tx: Transaction): TransactionInput {
   };
 }
 
+/** Parcela de dívida: só despesa, fora do crédito e com o valor da parcela (senão o contador da dívida mente). */
+function assertDebtLink(state: AppData, tx: TransactionInput): void {
+  const debt = tx.debtId === undefined ? undefined : state.debts.find((d) => d.id === tx.debtId);
+  if (!debt) return;
+  if (tx.kind === 'income') {
+    throw new ValidationError([{ path: 'kind', message: 'A parcela de uma dívida é uma despesa, não uma receita.' }]);
+  }
+  if (tx.paymentMethod === 'credit') {
+    throw new ValidationError([{ path: 'paymentMethod', message: 'A parcela de uma dívida não é paga no crédito.' }]);
+  }
+  if (tx.amount !== debt.installmentAmount) {
+    throw new ValidationError([
+      { path: 'amount', message: `O valor deve ser o da parcela da dívida (${formatBRL(debt.installmentAmount)}).` },
+    ]);
+  }
+}
+
 function assertReferences(state: AppData, tx: TransactionInput): void {
   const category = state.categories.find((c) => c.id === tx.categoryId);
   if (!category) throw new ValidationError([{ path: 'categoryId', message: 'Categoria não encontrada.' }]);
@@ -118,12 +135,16 @@ export function createTransactionsService(): TransactionsService {
         const state = readState();
         const tagNames = new Map(state.tags.map((t) => [t.id, t.name]));
         return state.transactions
-          .map(viewTransaction)
+          .map((t) => viewTransaction(state, t))
           .filter((tx) => matches(tx, filters, tagNames))
           .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
       }),
 
-    get: (id) => run(() => viewTransaction(findById(readState().transactions, id, 'Lançamento'))),
+    get: (id) =>
+      run(() => {
+        const state = readState();
+        return viewTransaction(state, findById(state.transactions, id, 'Lançamento'));
+      }),
 
     create: (input) =>
       run(() => {
@@ -175,13 +196,15 @@ export function createTransactionsService(): TransactionsService {
           ...(data.debtId !== undefined && { debtId: data.debtId }),
         }));
 
-        let next: AppData = { ...state, transactions: [...state.transactions, ...created] };
+        assertDebtLink(state, data);
+        const stamped = card ? created.map((t) => withInvoiceMonth(t, card)) : created;
+        let next: AppData = { ...state, transactions: [...state.transactions, ...stamped] };
         const first = created[0];
         if (payAfterCreate && first && data.accountId !== undefined) {
           next = markTransactionPaid(next, first.id, data.accountId);
         }
         writeState(next);
-        return created.map((t) => viewTransaction(findById(next.transactions, t.id, 'Lançamento')));
+        return created.map((t) => viewTransaction(next, findById(next.transactions, t.id, 'Lançamento')));
       }),
 
     update: (id, patch) =>
@@ -203,34 +226,65 @@ export function createTransactionsService(): TransactionsService {
           );
         }
 
-        const merged = applyPatch(current, fields);
+        if (fields.debtId !== undefined && fields.debtId !== current.debtId && current.status === 'paid') {
+          throw new ConflictError('Parcela já paga não muda de dívida: desfaça o pagamento antes.');
+        }
+
+        const siblings =
+          current.purchaseId === undefined
+            ? []
+            : state.transactions.filter((t) => t.purchaseId === current.purchaseId && t.id !== id);
+        // Data e cartão valem para a compra inteira: não dá para mover só uma parcela nem mexer em parcela já paga.
+        const movesPurchase = siblings.length > 0 && (fields.date !== undefined || fields.cardId !== undefined);
+        if (movesPurchase && siblings.some((t) => isInPaidInvoice(state, t))) {
+          throw new ConflictError(
+            'Há parcelas desta compra em fatura já paga: a data e o cartão da compra não podem mudar.',
+          );
+        }
+
+        let merged = applyPatch(current, fields);
+        const card = merged.cardId === undefined ? undefined : state.cards.find((c) => c.id === merged.cardId);
+        if (wasCredit && card && (fields.date !== undefined || fields.cardId !== undefined)) {
+          merged = withInvoiceMonth(merged, card);
+        }
         const mergedInput = {
           ...asInput(merged),
           status: wasCredit ? 'pending' : current.status === 'overdue' ? 'pending' : current.status,
         };
         parseInput(transactionInputSchema, mergedInput);
         assertReferences(state, mergedInput);
+        if (fields.debtId !== undefined || fields.amount !== undefined || fields.kind !== undefined) {
+          assertDebtLink(state, mergedInput);
+        }
         if (wasCredit && isInPaidInvoice(state, merged)) {
           throw new ConflictError('A nova data cai em uma fatura já paga.');
         }
 
-        // Descrição, categoria e tags valem para a compra inteira (todas as parcelas).
+        // Descrição, categoria e tags valem para a compra inteira, menos as parcelas de fatura já paga
+        // (o histórico fechado não muda). Data e cartão valem para todas, já recalculando o mês da fatura.
         const shared = {
           description: merged.description,
           categoryId: merged.categoryId,
           tagIds: merged.tagIds,
         };
-        const siblingEdit =
-          current.purchaseId !== undefined &&
-          (fields.description !== undefined || fields.categoryId !== undefined || fields.tagIds !== undefined);
+        const textEdit =
+          fields.description !== undefined || fields.categoryId !== undefined || fields.tagIds !== undefined;
+        const siblingIds = new Set(siblings.map((t) => t.id));
+        const rebuilt = (t: Transaction): Transaction => {
+          let sibling = t;
+          if (textEdit && !isInPaidInvoice(state, t)) sibling = { ...sibling, ...shared };
+          if (movesPurchase && card) {
+            sibling = withInvoiceMonth({ ...sibling, date: merged.date, cardId: merged.cardId }, card);
+          }
+          return sibling;
+        };
         let next: AppData = {
           ...state,
-          transactions: siblingEdit
-            ? state.transactions.map((t) =>
-                t.id === id ? merged : t.purchaseId === current.purchaseId ? { ...t, ...shared } : t,
-              )
-            : replaceById(state.transactions, merged),
+          transactions: state.transactions.map((t) => (t.id === id ? merged : siblingIds.has(t.id) ? rebuilt(t) : t)),
         };
+        if (movesPurchase && next.transactions.some((t) => siblingIds.has(t.id) && isInPaidInvoice(next, t))) {
+          throw new ConflictError('A nova data leva alguma parcela para uma fatura já paga.');
+        }
 
         if (newStatus === 'paid') {
           if (merged.accountId === undefined)
@@ -240,7 +294,7 @@ export function createTransactionsService(): TransactionsService {
           next = markTransactionPending(next, id);
         }
         writeState(next);
-        return viewTransaction(findById(next.transactions, id, 'Lançamento'));
+        return viewTransaction(next, findById(next.transactions, id, 'Lançamento'));
       }),
 
     remove: (id, options) =>
@@ -266,14 +320,14 @@ export function createTransactionsService(): TransactionsService {
         if (accountId === undefined) throw new ValidationError([{ path: 'accountId', message: 'Informe a conta.' }]);
         const next = markTransactionPaid(state, id, accountId);
         writeState(next);
-        return viewTransaction(findById(next.transactions, id, 'Lançamento'));
+        return viewTransaction(next, findById(next.transactions, id, 'Lançamento'));
       }),
 
     markPending: (id) =>
       run(() => {
         const next = markTransactionPending(readState(), id);
         writeState(next);
-        return viewTransaction(findById(next.transactions, id, 'Lançamento'));
+        return viewTransaction(next, findById(next.transactions, id, 'Lançamento'));
       }),
   };
 }

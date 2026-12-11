@@ -12,23 +12,24 @@ import {
 import type { AppData, Card, InvoicePayment, YearMonth } from '@/types/entities';
 import { cardInputSchema, cardUpdateSchema, payInvoiceInputSchema } from '@/types/schemas';
 
-import { ConflictError } from '../errors';
+import { ConflictError, ValidationError } from '../errors';
 import type { CardsService, CardUsage, Invoice } from '../types';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, parseInput, replaceById } from './util';
+import { applyPatch, assertMonth, findById, newId, parseInput, replaceById } from './util';
 
 function buildInvoice(state: AppData, card: Card, month: YearMonth): Invoice {
   const transactions = invoiceTransactions(card, month, state.transactions).sort(
     (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
   );
   const payment = findInvoicePayment(card.id, month, state.invoicePayments);
+  const total = invoiceTotal(card, month, state.transactions);
   return {
     cardId: card.id,
     month,
     closingDate: closingDateFor(month, card.closingDay),
     dueDate: dueDateFor(month, card.closingDay, card.dueDay),
-    status: invoiceStatus(card, month, state.invoicePayments, today()),
-    total: invoiceTotal(card, month, state.transactions),
+    status: invoiceStatus(card, month, state.invoicePayments, today(), total),
+    total,
     transactions,
     payment,
   };
@@ -72,13 +73,14 @@ export function createCardsService(): CardsService {
       run(() => {
         const state = readState();
         return state.cards.map<CardUsage>((card) => {
-          const used = cardUsedLimit(card, state.transactions, state.invoicePayments);
+          const used = cardUsedLimit(card, state.transactions, state.invoicePayments, today());
           return { card, used, available: card.limit - used, usedRatio: card.limit > 0 ? used / card.limit : 0 };
         });
       }),
 
     getInvoice: (cardId, month) =>
       run(() => {
+        assertMonth(month);
         const state = readState();
         return buildInvoice(state, findById(state.cards, cardId, 'Cartão'), month);
       }),
@@ -108,13 +110,24 @@ export function createCardsService(): CardsService {
           throw new ConflictError('A fatura ainda não fechou: só dá para pagar depois do fechamento.');
         if (invoice.total <= 0) throw new ConflictError('Esta fatura não tem lançamentos.');
 
+        // O dinheiro só sai depois do fechamento e não pode ser datado no futuro.
+        const paidOn = data.date ?? today();
+        if (paidOn > today()) {
+          throw new ValidationError([{ path: 'date', message: 'A data do pagamento não pode ser futura.' }]);
+        }
+        if (paidOn < invoice.closingDate) {
+          throw new ValidationError([
+            { path: 'date', message: 'A data do pagamento não pode ser antes do fechamento.' },
+          ]);
+        }
+
         const payment: InvoicePayment = {
           id: newId(),
           cardId: card.id,
           accountId: account.id,
           invoiceMonth: data.invoiceMonth,
           amount: invoice.total,
-          date: data.date ?? today(),
+          date: paidOn,
         };
         const paidIds = new Set(invoice.transactions.map((t) => t.id));
         writeState({

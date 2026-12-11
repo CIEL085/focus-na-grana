@@ -22,13 +22,26 @@ const byPriority = (a: Goal, b: Goal): number => a.priority - b.priority || a.na
 const normalizeMilestones = (values: readonly number[] | undefined): number[] =>
   values === undefined || values.length === 0 ? [...DEFAULT_MILESTONES] : [...new Set(values)].sort((a, b) => a - b);
 
+/**
+ * Status que o app mostra: meta ativa/concluída segue o progresso (atingiu o alvo = concluída; senão ativa);
+ * pausada e arquivada são decisão da pessoa e não mudam sozinhas. Usado em get, list e nas transições,
+ * para todos concordarem.
+ */
+function withEffectiveStatus(goal: Goal, pace: GoalProgress['pace']): Goal {
+  if (goal.status !== 'active' && goal.status !== 'done') return goal;
+  const status = pace === 'done' ? 'done' : 'active';
+  return status === goal.status ? goal : { ...goal, status };
+}
+
+const effectiveGoal = (state: AppData, goal: Goal): Goal => progressOf(state, goal).goal;
+
 function progressOf(state: AppData, goal: Goal): GoalProgress {
   const ctx = { contributions: state.goalContributions, investments: state.investments, debts: state.debts };
   const current = goalCurrentAmount(goal, ctx);
   const target = goalTargetAmount(goal, state.debts);
   const pace = goalStatus(goal, current, target, today());
   return {
-    goal: goal.status === 'active' && pace === 'done' ? { ...goal, status: 'done' } : goal,
+    goal: withEffectiveStatus(goal, pace),
     current,
     target,
     progress: goalProgress(current, target),
@@ -70,6 +83,14 @@ function assertLinks(state: AppData, goal: Goal): void {
   if (goal.linkedDebtId !== undefined && !state.debts.some((d) => d.id === goal.linkedDebtId)) {
     throw new ValidationError([{ path: 'linkedDebtId', message: 'Dívida não encontrada.' }]);
   }
+  if (goal.linkedDebtId !== undefined) {
+    const debt = state.debts.find((d) => d.id === goal.linkedDebtId);
+    if (debt && (debt.type === 'recurring' || debt.installmentsTotal < 1)) {
+      throw new ValidationError([
+        { path: 'linkedDebtId', message: 'Escolha uma dívida com número de parcelas definido.' },
+      ]);
+    }
+  }
   if (goal.deadline < goal.createdAt) {
     throw new ValidationError([{ path: 'deadline', message: 'O prazo não pode ser antes da criação da meta.' }]);
   }
@@ -97,7 +118,7 @@ export function createGoalsService(): GoalsService {
   ): Goal => {
     const state = readState();
     const goal = findById(state.goals, id, 'Meta');
-    if (!allowedFrom.includes(goal.status)) throw new ConflictError(message);
+    if (!allowedFrom.includes(effectiveGoal(state, goal).status)) throw new ConflictError(message);
     const next: Goal = { ...goal, status };
     writeState({ ...state, goals: replaceById(state.goals, next) });
     return next;
@@ -105,11 +126,13 @@ export function createGoalsService(): GoalsService {
 
   return {
     list: (options) =>
-      run(() =>
-        readState()
-          .goals.filter((g) => options?.includeArchived === true || g.status !== 'archived')
-          .sort(byPriority),
-      ),
+      run(() => {
+        const state = readState();
+        return state.goals
+          .filter((g) => options?.includeArchived === true || g.status !== 'archived')
+          .sort(byPriority)
+          .map((g) => effectiveGoal(state, g));
+      }),
 
     listWithProgress: (options) =>
       run(() => {
@@ -152,8 +175,9 @@ export function createGoalsService(): GoalsService {
         };
         assertLinks(state, draft);
         const goal = cleanForMode(state, draft);
-        writeState({ ...state, goals: [...state.goals, goal] });
-        return goal;
+        const next: AppData = { ...state, goals: [...state.goals, goal] };
+        writeState(next);
+        return effectiveGoal(next, goal);
       }),
 
     update: (id, patch) =>
@@ -168,8 +192,9 @@ export function createGoalsService(): GoalsService {
         const view = progressOf({ ...state, goals: replaceById(state.goals, goal) }, goal);
         const status = goal.status === 'done' && view.current < view.target ? 'active' : goal.status;
         const final: Goal = { ...goal, status };
-        writeState({ ...state, goals: replaceById(state.goals, final) });
-        return final;
+        const next: AppData = { ...state, goals: replaceById(state.goals, final) };
+        writeState(next);
+        return effectiveGoal(next, final);
       }),
 
     addContribution: (input) =>
@@ -182,14 +207,22 @@ export function createGoalsService(): GoalsService {
             'Esta meta é alimentada pelos investimentos ou pela dívida vinculada, não por aportes.',
           );
         }
-        if (goal.status !== 'active') throw new ConflictError('Só metas ativas recebem aportes.');
+        if (effectiveGoal(state, goal).status !== 'active') {
+          throw new ConflictError('Só metas ativas recebem aportes.');
+        }
+        const contributionDate = data.date ?? today();
+        if (contributionDate > today()) {
+          throw new ValidationError([
+            { path: 'date', message: 'A data do aporte não pode ser futura: registre quando ele acontecer.' },
+          ]);
+        }
 
         const before = progressOf(state, goal);
         const contribution: GoalContribution = {
           id: newId(),
           goalId: goal.id,
           amount: data.amount,
-          date: data.date ?? today(),
+          date: contributionDate,
           ...(data.note !== undefined && data.note !== '' && { note: data.note }),
         };
         const withContribution: AppData = { ...state, goalContributions: [...state.goalContributions, contribution] };
@@ -224,6 +257,9 @@ export function createGoalsService(): GoalsService {
         const state = readState();
         const goal = findById(state.goals, id, 'Meta');
         if (goal.status !== 'paused' && goal.status !== 'archived') throw new ConflictError('Esta meta já está ativa.');
+        // Os vínculos podem ter sumido enquanto estava pausada/arquivada (dívida ou investimento removidos).
+        parseInput(goalInputSchema, asInput(goal));
+        assertLinks(state, goal);
         const reached = progressOf(state, goal).pace === 'done';
         const next: Goal = { ...goal, status: reached ? 'done' : 'active' };
         writeState({ ...state, goals: replaceById(state.goals, next) });
@@ -253,7 +289,8 @@ export function createGoalsService(): GoalsService {
           goal.deadline >= now
             ? goal.deadline
             : dateInMonth(addMonthsToMonth(monthOf(now), 12), Number(goal.deadline.slice(8, 10)));
-        const copy: Goal = {
+        const linked = goal.fundingMode === 'linkedInvestments' || goal.fundingMode === 'linkedDebt';
+        const draft: Goal = {
           ...goal,
           id: newId(),
           name: `${goal.name} (cópia)`,
@@ -262,7 +299,10 @@ export function createGoalsService(): GoalsService {
           deadline,
           priority: Math.max(0, ...state.goals.map((g) => g.priority)) + 1,
           status: 'active',
+          // Vínculo traria o progresso junto: a cópia de meta vinculada vira manual, com o mesmo alvo e progresso zero.
+          ...(linked && { fundingMode: 'manual' as const, targetAmount: progressOf(state, goal).target }),
         };
+        const copy = cleanForMode(state, draft);
         writeState({ ...state, goals: [...state.goals, copy] });
         return copy;
       }),
