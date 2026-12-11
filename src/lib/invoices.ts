@@ -55,6 +55,28 @@ export function withNewCardRule(card: Card, closingDay: number, dueDay: number, 
 }
 
 /**
+ * Recarimba com a regra nova os créditos do cartão ainda não pagos cujo mês gravado é >= o mês em que a regra
+ * nova passa a valer (ela vale para compras já feitas nessa fatura aberta). Faturas pagas e anteriores não mudam.
+ * Parcelas são recalculadas uma a uma pela data da compra e pelo número da parcela.
+ */
+export function restampForNewRule(
+  card: Card,
+  transactions: readonly Transaction[],
+  payments: readonly InvoicePayment[],
+): Transaction[] {
+  const from = card.rules?.at(-1)?.fromInvoiceMonth;
+  if (from === undefined) return [...transactions];
+  return transactions.map((tx) =>
+    isCreditTransaction(tx) &&
+    tx.cardId === card.id &&
+    invoiceMonthOfTransaction(tx, card) >= from &&
+    !findInvoicePayment(card.id, invoiceMonthOfTransaction(tx, card), payments)
+      ? withInvoiceMonth(tx, card)
+      : tx,
+  );
+}
+
+/**
  * Mês (de fechamento) da fatura em que cai uma compra.
  * `installmentIndex` é 0-based: a 1ª parcela é 0, a 2ª é 1...
  */

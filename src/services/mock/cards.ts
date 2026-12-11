@@ -8,6 +8,7 @@ import {
   invoiceTotal,
   invoiceTransactions,
   isCreditTransaction,
+  restampForNewRule,
   withNewCardRule,
 } from '@/lib/invoices';
 import type { AppData, Card, InvoicePayment, YearMonth } from '@/types/entities';
@@ -60,7 +61,11 @@ export function createCardsService(): CardsService {
           withNewCardRule(current, data.closingDay ?? current.closingDay, data.dueDay ?? current.dueDay, today()),
           data,
         );
-        writeState({ ...state, cards: replaceById(state.cards, next) });
+        const transactions =
+          next.rules === current.rules
+            ? state.transactions
+            : restampForNewRule(next, state.transactions, state.invoicePayments);
+        writeState({ ...state, cards: replaceById(state.cards, next), transactions });
         return next;
       }),
 
