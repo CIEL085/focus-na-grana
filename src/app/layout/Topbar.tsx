@@ -15,7 +15,7 @@ const isMac = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(naviga
 
 export function Topbar({ onOpenSearch, onQuickAdd }: TopbarProps) {
   return (
-    <header className="border-border/70 bg-base/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className="border-border/70 bg-canvas/80 sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-[max(1rem,env(safe-area-inset-left))] sm:gap-3 sm:px-6 lg:px-8">
         {/* Celular: a marca fica no topo, já que não há sidebar */}
         <Link

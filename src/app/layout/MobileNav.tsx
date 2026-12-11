@@ -39,7 +39,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label="Menu principal"
-        className="border-border/70 bg-base/90 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="border-border/70 bg-canvas/90 fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
         <ul className="flex h-16 items-stretch px-[env(safe-area-inset-left)]">
           {mobilePrimaryItems.map((item) => {

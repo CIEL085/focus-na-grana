@@ -20,7 +20,7 @@ import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 
-import foxIdle from '@/assets/mascot/fox-idle.png';
+import { FOX_POSES } from '@/components/mascot/fox-poses';
 import {
   Badge,
   BottomSheet,
@@ -112,7 +112,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const swatches = [
-  ['bg-base', 'Base'],
+  ['bg-canvas', 'Base'],
   ['bg-surface', 'Surface'],
   ['bg-elevated', 'Elevated'],
   ['bg-brand-200', 'Brand 200'],
@@ -847,7 +847,9 @@ export function UiShowcasePage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <EmptyState
-              illustration={<img src={foxIdle} alt="" width={120} height={120} className="size-30 object-contain" />}
+              illustration={
+                <img src={FOX_POSES.idle} alt="" width={120} height={120} className="size-30 object-contain" />
+              }
               title="Nenhum cartão por aqui ainda"
               description="Cadastre seu primeiro cartão para ver a fatura, o limite e as parcelas futuras."
               action={<Button icon={<Plus aria-hidden />}>Cadastrar cartão</Button>}
