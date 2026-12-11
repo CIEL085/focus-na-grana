@@ -59,6 +59,9 @@ export function stackDepth(index: number, active: number, count: number): { dept
   return { depth, visible: depth <= STACK_BEHIND };
 }
 
+/** Diálogo responsivo: enquanto aberto fica no modo da abertura (trocar a árvore apagaria o formulário). */
+export const frozenWhileOpen = <T>(frozen: T, live: T, open: boolean): T => (open ? frozen : live);
+
 export interface DayGroup {
   date: IsoDate;
   total: Cents;
