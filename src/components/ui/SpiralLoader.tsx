@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { motion } from 'motion/react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { BrandMark } from './BrandMark';
 import { cn } from './cn';
@@ -32,7 +32,7 @@ interface SpiralLoaderProps extends VariantProps<typeof loaderVariants> {
 
 /** Espiral de 4 pás girando (§2.3). Com animações reduzidas, pulsa em vez de girar. */
 export function SpiralLoader({ size, tone, className, label = 'Carregando' }: SpiralLoaderProps) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   return (
     <span
       role={label ? 'status' : undefined}

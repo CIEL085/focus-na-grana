@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls, type TargetAndTransition } from 'motion/react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { useMemo, type ComponentProps, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { cn } from './cn';
 import { DialogStateContext, useDialogState } from './dialog-context';
@@ -100,10 +100,23 @@ function ModalSurface({
   className,
   children,
   hideClose = false,
+  onCloseAutoFocus,
   ...props
 }: SurfaceProps & { placement: Placement }) {
   const { open, setOpen } = useDialogState();
   const dragControls = useDragControls();
+
+  /*
+   * Elemento focado quando o diálogo abriu (botão, atalho de teclado...). O Radix só devolve o foco a um
+   * <DialogTrigger>; quem abre por estado controlado ficaria sem foco ao fechar. Capturado no render em
+   * que `open` vira true, antes de o conteúdo montar e roubar o foco.
+   */
+  const [wasOpen, setWasOpen] = useState(open);
+  const [returnFocusTo, setReturnFocusTo] = useState<Element | null>(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setReturnFocusTo(document.activeElement);
+  }
   const anim = placementMotion[placement];
   const isSheet = placement === 'bottom';
 
@@ -113,14 +126,31 @@ function ModalSurface({
         <DialogPrimitive.Portal forceMount>
           <DialogPrimitive.Overlay asChild forceMount>
             <motion.div
-              className="bg-primary/30 dark:bg-base/70 fixed inset-0 z-50 backdrop-blur-[6px]"
+              className="bg-scrim fixed inset-0 z-50 backdrop-blur-[6px]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
             />
           </DialogPrimitive.Overlay>
-          <DialogPrimitive.Content asChild forceMount {...props}>
+          <DialogPrimitive.Content
+            asChild
+            forceMount
+            {...props}
+            onCloseAutoFocus={(event) => {
+              onCloseAutoFocus?.(event);
+              if (event.defaultPrevented) return;
+              // Sem elemento válido, deixa o Radix seguir (ele foca o <DialogTrigger>, se houver)
+              if (
+                returnFocusTo instanceof HTMLElement &&
+                returnFocusTo !== document.body &&
+                returnFocusTo.isConnected
+              ) {
+                event.preventDefault();
+                returnFocusTo.focus({ preventScroll: true });
+              }
+            }}
+          >
             <motion.div
               className={cn(
                 'border-border bg-elevated text-primary shadow-elevated outline-none',

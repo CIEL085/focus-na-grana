@@ -72,7 +72,7 @@ export function FormField({
         ) : null}
         {children}
         {invalid ? (
-          <p id={value.errorId} role="alert" className="text-danger flex items-start gap-1.5 text-xs font-medium">
+          <p id={value.errorId} role="alert" className="text-danger-text flex items-start gap-1.5 text-xs font-medium">
             <CircleExclamationPoint aria-hidden className="mt-px size-3.5 shrink-0" />
             {error}
           </p>

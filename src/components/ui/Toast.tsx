@@ -16,10 +16,10 @@ const toneIcon: Record<ToastTone, typeof Info | null> = {
 
 const toneIconClass: Record<ToastTone, string> = {
   default: '',
-  success: 'text-success',
-  danger: 'text-danger',
-  warning: 'text-warning',
-  info: 'text-info',
+  success: 'text-success-text',
+  danger: 'text-danger-text',
+  warning: 'text-warning-text',
+  info: 'text-info-text',
 };
 
 /**

@@ -63,7 +63,7 @@ export function DropdownMenuItem({
     <MenuPrimitive.Item
       className={cn(
         itemClasses,
-        destructive && 'text-danger data-highlighted:bg-danger/12 [&_svg]:text-danger',
+        destructive && 'text-danger-text data-highlighted:bg-danger/12 [&_svg]:text-danger-text',
         className,
       )}
       {...props}

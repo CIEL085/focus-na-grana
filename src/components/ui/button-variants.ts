@@ -4,7 +4,8 @@ export const buttonVariants = cva(
   [
     'relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-medium',
     'transition-[scale,box-shadow,background-color,border-color,color,opacity] duration-150 ease-out',
-    'disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress',
+    'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
+    'aria-busy:cursor-progress',
     '[&_svg]:pointer-events-none [&_svg]:shrink-0',
   ],
   {
@@ -15,7 +16,7 @@ export const buttonVariants = cva(
         ghost: 'text-primary hover:bg-primary/6 active:bg-primary/10',
         outline:
           'border border-border bg-transparent text-primary hover:border-brand-500 hover:text-brand-text hover:shadow-glow',
-        danger: 'border border-danger/35 bg-danger/12 text-danger hover:bg-danger/18 hover:border-danger/60',
+        danger: 'border border-danger/35 bg-danger/12 text-danger-text hover:bg-danger/18 hover:border-danger/60',
       },
       size: {
         sm: 'h-8 rounded-input px-3 text-sm [&_svg]:size-4',

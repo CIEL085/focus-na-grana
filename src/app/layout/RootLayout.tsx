@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
 
 import { cn, usePressableClasses } from '@/components/ui';
-import { useReducedMotion, useUiPreferences } from '@/stores/ui-preferences';
+import { useReducedMotionEffective, useUiPreferences } from '@/stores/ui-preferences';
 
 import { AmbientGradient } from './AmbientGradient';
 import { CommandPalette } from './CommandPalette';
@@ -12,6 +12,7 @@ import { MobileNav } from './MobileNav';
 import { matchesNavItem, navItems } from './nav-items';
 import { PageTransition } from './PageTransition';
 import { QuickAddDialog } from './QuickAddDialog';
+import { OVERLAY_SELECTOR, resolveShortcut } from './shortcuts';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { DESKTOP_QUERY, useMediaQuery } from './use-media-query';
@@ -28,7 +29,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export function RootLayout() {
   const { pathname } = useLocation();
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   const pressable = usePressableClasses();
 
   const desktopCollapsed = useUiPreferences((s) => s.sidebarCollapsed);
@@ -41,33 +42,29 @@ export function RootLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
-  // Atalhos globais: Ctrl/⌘ K ou "/" abre a busca; N abre o lançamento rápido
+  // Atalhos globais (regras em shortcuts.ts): respeitam a sobreposição que estiver aberta
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      const action = resolveShortcut(event, {
+        typing: isTypingTarget(event.target),
+        searchOpen,
+        overlayOpen: document.querySelector(OVERLAY_SELECTOR) !== null,
+      });
+      if (action === null) return;
+      if (action === 'collapse-sidebar') {
         setTabletExpanded(false);
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setSearchOpen((open) => !open);
-        return;
-      }
-      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (event.key === '/') {
-        event.preventDefault();
-        setSearchOpen(true);
-      } else if (event.key.toLowerCase() === 'n') {
-        event.preventDefault();
-        setQuickAddOpen(true);
-      }
+      event.preventDefault();
+      if (action === 'open-search') setSearchOpen(true);
+      else if (action === 'close-search') setSearchOpen(false);
+      else setQuickAddOpen(true);
     }
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [searchOpen]);
 
   // Título da aba acompanha a tela
   useEffect(() => {
@@ -81,6 +78,7 @@ export function RootLayout() {
     <div style={style} className="min-h-dvh">
       <a
         href="#conteudo"
+        inert={overlay}
         className="bg-brand-500 text-on-brand sr-only z-100 rounded-input px-4 py-2 text-sm font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Pular para o conteúdo
@@ -100,14 +98,16 @@ export function RootLayout() {
       {overlay ? (
         <div
           aria-hidden
-          className="bg-primary/20 dark:bg-base/60 fixed inset-0 z-35 hidden backdrop-blur-[2px] sm:block"
+          className="bg-scrim fixed inset-0 z-35 hidden backdrop-blur-[2px] sm:block"
           onClick={() => {
             setTabletExpanded(false);
           }}
         />
       ) : null}
 
+      {/* Sidebar flutuante do tablet é modal: o resto da tela sai do foco e do leitor de tela */}
       <div
+        inert={overlay}
         className={cn(
           'flex min-h-dvh flex-col sm:pl-(--content-offset)',
           !reduced && 'transition-[padding] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',

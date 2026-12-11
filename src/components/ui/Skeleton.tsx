@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import type { ComponentProps } from 'react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { cn } from './cn';
 
@@ -10,7 +10,7 @@ import { cn } from './cn';
  * com aria-busy ou use um SpiralLoader com label para leitores de tela.
  */
 export function Skeleton({ className, ...props }: ComponentProps<'div'>) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   return (
     <div aria-hidden className={cn('bg-primary/7 relative overflow-hidden rounded-input', className)} {...props}>
       {reduced ? null : (

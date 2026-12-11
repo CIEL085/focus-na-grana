@@ -1,29 +1,43 @@
 import { create } from 'zustand';
 
+import { addMonthsToMonth, differenceInCalendarMonths } from '@/lib/dates';
+
 /** Mês de referência no formato `YYYY-MM`. */
 export type MonthKey = `${number}-${number}`;
 
-const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Faixa do período global: anos de 4 dígitos a partir de 1900. Antes disso não há uso no app,
+ * e anos abaixo de 100 viram 19xx no `Date` (a formatação mostraria o ano errado).
+ */
+export const MIN_MONTH: MonthKey = '1900-01';
+export const MAX_MONTH: MonthKey = '9999-12';
 
 export function isMonthKey(value: string): value is MonthKey {
-  return MONTH_PATTERN.test(value);
+  // Com o formato fixo `YYYY-MM`, a comparação de strings é a mesma da cronológica
+  return MONTH_PATTERN.test(value) && value >= MIN_MONTH && value <= MAX_MONTH;
 }
 
-function toMonthKey(year: number, monthIndex: number): MonthKey {
-  return `${year}-${String(monthIndex + 1).padStart(2, '0')}` as MonthKey;
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
 }
 
 /** Mês atual pelo relógio local. */
 export function currentMonth(now: Date = new Date()): MonthKey {
-  return toMonthKey(now.getFullYear(), now.getMonth());
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}` as MonthKey;
 }
 
-/** Soma (ou subtrai) meses de um `YYYY-MM`, virando o ano quando precisa. */
+/**
+ * Soma (ou subtrai) meses inteiros de um `YYYY-MM`, virando o ano quando precisa.
+ * Nos limites da faixa ({@link MIN_MONTH}..{@link MAX_MONTH}) o mês para no limite.
+ */
 export function shiftMonth(month: MonthKey, delta: number): MonthKey {
-  const match = MONTH_PATTERN.exec(month);
-  if (!match) throw new Error(`Mês inválido: ${month}`);
-  const total = Number(match[1]) * 12 + (Number(match[2]) - 1) + delta;
-  return toMonthKey(Math.floor(total / 12), ((total % 12) + 12) % 12);
+  if (!isMonthKey(month)) throw new RangeError(`Mês inválido: ${String(month)}`);
+  if (!Number.isInteger(delta)) throw new RangeError(`Deslocamento de meses precisa ser inteiro: ${delta}`);
+  const span = differenceInCalendarMonths(MAX_MONTH, MIN_MONTH);
+  const offset = Math.min(Math.max(differenceInCalendarMonths(month, MIN_MONTH) + delta, 0), span);
+  return addMonthsToMonth(MIN_MONTH, offset) as MonthKey;
 }
 
 interface PeriodState {
@@ -38,7 +52,7 @@ interface PeriodState {
 export const usePeriod = create<PeriodState>()((set) => ({
   month: currentMonth(),
   setMonth: (month) => {
-    if (!isMonthKey(month)) throw new Error(`Mês inválido: ${String(month)}`);
+    if (!isMonthKey(month)) throw new RangeError(`Mês inválido: ${String(month)}`);
     set({ month });
   },
   previousMonth: () => {

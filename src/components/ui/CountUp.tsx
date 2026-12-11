@@ -1,10 +1,10 @@
 import { animate } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { cn } from './cn';
-import { easeOut } from './motion';
+import { durations, easeOut } from './motion';
 
 interface CountUpProps {
   value: number;
@@ -15,7 +15,7 @@ interface CountUpProps {
   format: (value: number) => string;
   /** Valor de onde a primeira animação parte. Padrão: 0. */
   from?: number;
-  /** Duração em segundos (150–400ms é o padrão do app para UI; números grandes podem ir até ~0,9s). */
+  /** Duração em segundos (§6: 150–400ms). Padrão: 0,4s. */
   duration?: number;
   /** Arredonda os valores intermediários (padrão: true, ideal para centavos). */
   round?: boolean;
@@ -23,15 +23,18 @@ interface CountUpProps {
 }
 
 /** Número que conta animado até o valor. Ao mudar o valor, conta a partir do anterior. */
-export function CountUp({ value, format, from = 0, duration = 0.8, round = true, className }: CountUpProps) {
-  const reduced = useReducedMotion();
+export function CountUp({ value, format, from = 0, duration = durations.slow, round = true, className }: CountUpProps) {
+  const reduced = useReducedMotionEffective();
   const nodeRef = useRef<HTMLSpanElement>(null);
   const currentRef = useRef(from);
   const formatRef = useRef(format);
 
-  useEffect(() => {
+  // Trocar só o formato (ex.: inteiro → %) reformata o número visível, inclusive com a contagem parada
+  useLayoutEffect(() => {
     formatRef.current = format;
-  });
+    const node = nodeRef.current;
+    if (node) node.textContent = format(round ? Math.round(currentRef.current) : currentRef.current);
+  }, [format, round]);
 
   // Layout effect: o texto inicial aparece já na primeira pintura (o span não tem filhos do React)
   useLayoutEffect(() => {

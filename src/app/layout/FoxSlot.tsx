@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 
 import foxIdle from '@/assets/mascot/fox-idle.png';
-import { useReducedMotion, useUiPreferences } from '@/stores/ui-preferences';
+import { useReducedMotionEffective, useUiPreferences } from '@/stores/ui-preferences';
 
 /**
  * Lugar fixo do Fox. Por enquanto mostra a pose `idle`; o <Mascot/> com reações e balão de dica
@@ -10,7 +10,7 @@ import { useReducedMotion, useUiPreferences } from '@/stores/ui-preferences';
  */
 export function FoxSlot() {
   const enabled = useUiPreferences((s) => s.mascotEnabled);
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   if (!enabled) return null;
 
   return (

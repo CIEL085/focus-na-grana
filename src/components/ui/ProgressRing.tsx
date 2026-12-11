@@ -1,10 +1,10 @@
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 
-import { useReducedMotion } from '@/stores/ui-preferences';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { cn } from './cn';
-import { easeOut } from './motion';
+import { durations, easeOut } from './motion';
 
 const strokeTone = {
   brand: 'stroke-brand-500',
@@ -42,7 +42,7 @@ export function ProgressRing({
   children,
   className,
 }: ProgressRingProps) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionEffective();
   const safeMax = max > 0 ? max : 1;
   const ratio = Math.min(Math.max(value, 0), safeMax) / safeMax;
   const radius = (size - thickness) / 2;
@@ -80,7 +80,7 @@ export function ProgressRing({
           className={strokeTone[tone]}
           initial={{ strokeDashoffset: reduced ? offset : circumference }}
           animate={{ strokeDashoffset: offset }}
-          transition={reduced ? { duration: 0 } : { duration: 0.9, ease: easeOut }}
+          transition={reduced ? { duration: 0 } : { duration: durations.slow, ease: easeOut }}
         />
       </svg>
       {children ? <div className="absolute inset-0 flex items-center justify-center">{children}</div> : null}

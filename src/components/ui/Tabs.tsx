@@ -61,5 +61,6 @@ export function TabsTrigger({ className, children, value, ...props }: ComponentP
 }
 
 export function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn('pt-5 outline-none', className)} {...props} />;
+  // O painel recebe foco pelo Tab (tabIndex=0 do Radix): mantém o anel de foco global (:focus-visible)
+  return <TabsPrimitive.Content className={cn('rounded-input pt-5', className)} {...props} />;
 }

@@ -32,8 +32,24 @@ export function Button({
   const classes = cn(buttonVariants({ variant, size, block }), pressable, className);
 
   if (asChild) {
+    // O filho (ex.: <a>) não tem `disabled`: inativo vira aria-disabled, sai do Tab e ignora clique e Enter
+    const inactive = disabled === true || loading;
     return (
-      <Slot.Root className={classes} {...props}>
+      <Slot.Root
+        className={classes}
+        {...props}
+        aria-disabled={inactive || undefined}
+        aria-busy={loading || undefined}
+        tabIndex={inactive ? -1 : props.tabIndex}
+        onClick={
+          inactive
+            ? (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            : props.onClick
+        }
+      >
         {children}
       </Slot.Root>
     );

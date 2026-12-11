@@ -1,16 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useLocation, useOutlet } from 'react-router';
 
-import { easeOut } from '@/components/ui';
+import { durations, easeOut } from '@/components/ui';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 /**
  * Troca de página (§6): fade + slide de 12px, 250ms. A rota é a chave do AnimatePresence;
  * `useOutlet` congela a página que está saindo enquanto ela anima.
- * Com animações reduzidas o MotionConfig tira o deslocamento e fica só o fade.
+ * Com animações reduzidas (sistema ou app) não há deslocamento, só o fade. Como o componente
+ * re-renderiza ao trocar a preferência, a página já montada também sai sem deslocamento.
  */
 export function PageTransition() {
   const location = useLocation();
   const outlet = useOutlet();
+  const reduced = useReducedMotionEffective();
 
   return (
     <AnimatePresence
@@ -22,9 +25,9 @@ export function PageTransition() {
     >
       <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { duration: 0.25, ease: easeOut } }}
-        exit={{ opacity: 0, y: -8, transition: { duration: 0.15, ease: 'easeIn' } }}
+        initial={{ opacity: 0, y: reduced ? 0 : 12 }}
+        animate={{ opacity: 1, y: 0, transition: { duration: durations.base, ease: easeOut } }}
+        exit={{ opacity: 0, y: reduced ? 0 : -8, transition: { duration: durations.fast, ease: 'easeIn' } }}
       >
         {outlet}
       </motion.div>
