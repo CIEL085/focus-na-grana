@@ -11,6 +11,7 @@ import {
   portfolioTotals,
   reservePhrase,
   returnOf,
+  roundReserveMonths,
   validateInvestmentForm,
 } from './investments-view';
 
@@ -82,6 +83,16 @@ describe('reserva de emergência', () => {
     expect(reservePhrase(1).text).toContain('1 mês de despesas');
     expect(reservePhrase(4.25).text).toContain('4,3 meses');
     expect(reservePhrase(7)).toMatchObject({ tone: 'success' });
+  });
+
+  it('a frase usa o mesmo número arredondado que mostra', () => {
+    expect(reservePhrase(5.96)).toMatchObject({ tone: 'success' });
+    expect(reservePhrase(5.96).text).toContain('6 meses');
+    expect(reservePhrase(2.97).text).not.toContain('Chegar a 3 meses');
+    expect(reservePhrase(0.03).text).toContain('0,1 meses');
+    expect(roundReserveMonths(0.03)).toBe(0.1);
+    expect(roundReserveMonths(0)).toBe(0);
+    expect(roundReserveMonths(4.25)).toBe(4.3);
   });
 });
 
