@@ -269,7 +269,7 @@ function WalletChart({ series }: { series: WalletPoint[] }) {
   return (
     <div aria-hidden className="h-40">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <AreaChart data={series} margin={{ top: 12, right: 8, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="carteira-area" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--brand-500)" stopOpacity={0.35} />
@@ -285,7 +285,7 @@ function WalletChart({ series }: { series: WalletPoint[] }) {
             tickFormatter={(d: string) => d.slice(8)}
           />
           <YAxis
-            width={84}
+            width={96}
             tickCount={4}
             tickLine={false}
             axisLine={false}

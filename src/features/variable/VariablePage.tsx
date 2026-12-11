@@ -125,7 +125,7 @@ export function VariablePage() {
         <EmptyState
           illustration={<img src={FOX_POSES.sleeping} alt="" className="w-40" />}
           title={`Nenhum gasto em ${monthLabel(month)}`}
-          description="Lance o primeiro e eu já começo a organizar por dia e categoria. Dica: a tecla N abre o lançamento rápido."
+          description="Lance o primeiro e eu já começo a organizar por dia e categoria. Dica: o botão + (ou a tecla N no computador) abre o lançamento rápido."
           action={
             <Button icon={<Plus />} onClick={openCreate}>
               Lançar um gasto
@@ -181,7 +181,7 @@ export function VariablePage() {
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-48 flex-1">
+          <div className="min-w-60 flex-1">
             <label htmlFor="busca-gastos" className="sr-only">
               Buscar por descrição ou tag
             </label>
