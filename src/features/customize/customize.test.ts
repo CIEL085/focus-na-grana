@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category, Tag } from '@/types/entities';
 
 import { CATEGORY_ICONS, iconFor, iconLabel, searchIcons } from './category-icons';
-import { contrastRatio, normalizeHex, readableInk, relativeLuminance, SUGGESTED_COLORS } from './color';
+import { contrastRatio, fadingTheme, normalizeHex, readableInk, relativeLuminance, SUGGESTED_COLORS } from './color';
 import {
   countTagUsage,
   groupTags,
@@ -65,6 +65,13 @@ describe('contraste', () => {
     for (const color of samples) {
       expect(contrastRatio(color, readableInk(color))).toBeGreaterThanOrEqual(4.5);
     }
+  });
+  it('avisa quando a cor quase some na superfície de um tema', () => {
+    expect(fadingTheme('#FFFFFF')).toBe('claro');
+    expect(fadingTheme('#F5F5F5')).toBe('claro');
+    expect(fadingTheme('#141414')).toBe('escuro');
+    expect(fadingTheme('#000000')).toBe('escuro');
+    for (const color of SUGGESTED_COLORS) expect(fadingTheme(color)).toBeNull();
   });
 });
 

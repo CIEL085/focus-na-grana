@@ -62,3 +62,14 @@ const INK_LIGHT = '#FFFFFF';
 export function readableInk(background: string): typeof INK_DARK | typeof INK_LIGHT {
   return contrastRatio(background, INK_DARK) >= contrastRatio(background, INK_LIGHT) ? INK_DARK : INK_LIGHT;
 }
+
+/** Superfícies dos dois temas (`--bg-surface` em tokens.css), só como referência de contraste. */
+const SURFACE_LIGHT = '#FFFFFF';
+const SURFACE_DARK = '#141414';
+
+/** Tema em que a cor quase some na superfície (contraste < 1,5:1), ou `null` se ela aparece nos dois. */
+export function fadingTheme(color: string): 'claro' | 'escuro' | null {
+  if (contrastRatio(color, SURFACE_LIGHT) < 1.5) return 'claro';
+  if (contrastRatio(color, SURFACE_DARK) < 1.5) return 'escuro';
+  return null;
+}
