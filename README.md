@@ -26,12 +26,34 @@ Recharts · React Hook Form + Zod · date-fns · Lucide
 
 ## Como rodar
 
-> Os scripts entram na Etapa 0 do setup do front-end.
+Precisa do Node 22.12 ou mais novo (exigência do Vite 8).
 
 ```bash
 npm install
-npm run dev
+npm run dev        # abre em http://localhost:5173
 ```
+
+| Comando                | O que faz                                  |
+| ---------------------- | ------------------------------------------ |
+| `npm run build`        | Checa os tipos e gera a versão de produção |
+| `npm run typecheck`    | TypeScript estrito                         |
+| `npm run lint`         | ESLint sem nenhum aviso                    |
+| `npm run format:check` | Prettier                                   |
+| `npm test`             | Testes (Vitest) das regras de cálculo      |
+
+Os dados fictícios são gerados na primeira abertura e ficam no navegador (`localStorage`). Para recomeçar do
+zero, use **Configurações → Dados → Restaurar dados de exemplo**. Em desenvolvimento há páginas extras:
+`/dev/ui` (componentes) e `/dev/cartoes` (comparação das duas versões do cartão 3D), além do botão
+**Cenários do Fox** para forçar cada estado do mascote.
+
+## Como o código está organizado
+
+- `src/features/<tela>`: uma pasta por tela (dashboard, cartões, lançamentos, projeção, metas...).
+- `src/services`: a única porta para os dados. Hoje é a implementação mock em `localStorage`; na Fase 2 entra a do
+  Supabase com a mesma interface. Componentes nunca importam os mocks direto.
+- `src/lib`: regras puras e testadas (dinheiro em centavos, fatura por ciclo, projeção, score, ritmo de meta).
+- `src/components`: design system (`ui`), cartão 3D (`card3d`) e o Fox (`mascot`).
+- Contratos e decisões: [docs/CONTRATOS.md](docs/CONTRATOS.md).
 
 ## Segurança e privacidade
 
@@ -42,6 +64,7 @@ npm run dev
 ## Documentação
 
 - [Planejamento](docs/PLANEJAMENTO.md)
+- [Contratos e decisões](docs/CONTRATOS.md)
 - [Checklist da Fase 1](docs/CHECKLIST.md)
 - [Ferramentas do projeto](docs/FERRAMENTAS.md)
 
