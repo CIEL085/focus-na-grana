@@ -4,6 +4,8 @@ import { RouterProvider } from 'react-router';
 
 import { Providers } from '@/app/providers';
 import { router } from '@/app/routes';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
 import '@/styles/index.css';
 
 const root = document.getElementById('root');

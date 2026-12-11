@@ -17,7 +17,8 @@
   --brand-600: #e64a19;
   /* Laranja para texto pequeno: no escuro o 500 já tem contraste */
   --brand-text: #ff7a45;
-  --on-brand: #ffffff;
+  /* Texto sobre o laranja: #0A0A0A dá 6,3:1 (AA). Branco só passa em texto grande (3,2:1). */
+  --on-brand: #0a0a0a;
 
   --bg-base: #0a0a0a;
   --bg-surface: #141414;
@@ -30,6 +31,16 @@
   --warning: #facc15;
   --danger: #f43f5e;
   --info: #38bdf8;
+
+  /* Texto de status (AA em texto pequeno sobre surface e sobre fundo tingido 12%) */
+  --success-text: #22c55e;
+  --warning-text: #facc15;
+  --danger-text: #fb7185;
+  --info-text: #38bdf8;
+  /* Borda de controles (checkbox, switch, inputs): ≥ 3:1 contra o fundo */
+  --border-control: #6b6b6b;
+  /* Camada atrás de modais e drawers */
+  --scrim: rgb(0 0 0 / 0.6);
 
   --gradient-brand: linear-gradient(135deg, #ff7a45 0%, #ff5722 50%, #e64a19 100%);
   --glow-brand: 0 0 40px rgb(255 87 34 / 0.25);
@@ -44,9 +55,10 @@
   --brand-400: #ff7a45;
   --brand-500: #ff5722;
   --brand-600: #e64a19;
-  /* §2.1: em texto pequeno sobre branco usar o 600 por contraste */
-  --brand-text: #e64a19;
-  --on-brand: #ffffff;
+  /* §2.1 pede o 600 em texto pequeno, mas #E64A19 dá só 3,9:1 no branco; #B93C10 dá 5,6:1 (AA) */
+  --brand-text: #b93c10;
+  /* Texto sobre o laranja: #0A0A0A dá 6,3:1 (AA). Branco só passa em texto grande (3,2:1). */
+  --on-brand: #0a0a0a;
 
   --bg-base: #fafaf9;
   --bg-surface: #ffffff;
@@ -60,6 +72,13 @@
   --danger: #e11d48;
   --info: #0284c7;
 
+  --success-text: #166534;
+  --warning-text: #92400e;
+  --danger-text: #be123c;
+  --info-text: #0369a1;
+  --border-control: #8a8580;
+  --scrim: rgb(10 10 10 / 0.35);
+
   --gradient-brand: linear-gradient(135deg, #ff7a45 0%, #ff5722 50%, #e64a19 100%);
   /* §2.1: glow mais discreto no claro */
   --glow-brand: 0 0 32px rgb(255 87 34 / 0.14);
@@ -72,8 +91,8 @@
   --radius-input: 12px;
   --radius-chip: 999px;
 
-  --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
-  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Motion (§6): 150–400ms */
   --duration-fast: 150ms;

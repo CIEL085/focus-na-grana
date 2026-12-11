@@ -20,4 +20,24 @@ usado, a data e o destino. Se uma imagem for refeita, o prompt novo entra como n
 | Prompt                                         | Saída                                        |
 | ---------------------------------------------- | -------------------------------------------- |
 | [mascot-idle.md](mascot-idle.md)               | `src/assets/mascot/fox-idle.png`             |
+| [mascot-wave.md](mascot-wave.md)               | `src/assets/mascot/fox-wave.png`             |
+| [mascot-happy.md](mascot-happy.md)             | `src/assets/mascot/fox-happy.png`            |
+| [mascot-celebrate.md](mascot-celebrate.md)     | `src/assets/mascot/fox-celebrate.png`        |
+| [mascot-proud.md](mascot-proud.md)             | `src/assets/mascot/fox-proud.png`            |
+| [mascot-thinking.md](mascot-thinking.md)       | `src/assets/mascot/fox-thinking.png`         |
+| [mascot-pointing.md](mascot-pointing.md)       | `src/assets/mascot/fox-pointing.png`         |
+| [mascot-worried.md](mascot-worried.md)         | `src/assets/mascot/fox-worried.png`          |
+| [mascot-alert.md](mascot-alert.md)             | `src/assets/mascot/fox-alert.png`            |
+| [mascot-sad.md](mascot-sad.md)                 | `src/assets/mascot/fox-sad.png`              |
+| [mascot-sleeping.md](mascot-sleeping.md)       | `src/assets/mascot/fox-sleeping.png`         |
+| [mascot-counting.md](mascot-counting.md)       | `src/assets/mascot/fox-counting.png`         |
+| [mascot-investing.md](mascot-investing.md)     | `src/assets/mascot/fox-investing.png`        |
+| [mascot-searching.md](mascot-searching.md)     | `src/assets/mascot/fox-searching.png`        |
+| [mascot-avatar.md](mascot-avatar.md)           | `src/assets/mascot/fox-avatar.png`           |
 | [card-laranja-focus.md](card-laranja-focus.md) | `src/assets/cards/texture-laranja-focus.png` |
+
+## Pós-processamento
+
+As 14 poses geradas em 2026-12-10 foram reenquadradas pelo orquestrador para o mesmo enquadramento da `fox-idle.png`
+(personagem entre y=96 e y=929, pés na mesma linha, centralizado). O `fox-avatar.png` ocupa ~92% do quadro.
+Nenhuma pose foi redesenhada: só escala e posição.
