@@ -81,6 +81,33 @@ describe('store do mascote', () => {
     expect(useMascotStore.getState().tip.text).not.toBe('Mensagem fixa');
   });
 
+  it('frases da situação: a mais importante primeiro, misturadas com o banco, e somem na reação', () => {
+    const s = useMascotStore.getState();
+    s.setDerivedState('worried');
+    s.setContextTips(['Faltam R$ 380 para fechar o mês', 'Você já usou 82% do limite do Inter']);
+    s.nextTip({ force: true });
+    expect(useMascotStore.getState().tip.text).toBe('Faltam R$ 380 para fechar o mês');
+    useMascotStore.getState().nextTip();
+    expect(useMascotStore.getState().tip.text).toBe('Você já usou 82% do limite do Inter');
+    useMascotStore.getState().nextTip();
+    expect(TIPS.worried).toContain(useMascotStore.getState().tip.text);
+
+    // Mesmo conteúdo não reinicia a rotação; conteúdo novo volta para a mais importante
+    useMascotStore
+      .getState()
+      .setContextTips(['Faltam R$ 380 para fechar o mês', 'Você já usou 82% do limite do Inter']);
+    useMascotStore.getState().nextTip();
+    expect(useMascotStore.getState().tip.text).toBe('Faltam R$ 380 para fechar o mês');
+    useMascotStore.getState().setContextTips(['Sobram R$ 120 até o fim do mês']);
+    useMascotStore.getState().nextTip();
+    expect(useMascotStore.getState().tip.text).toBe('Sobram R$ 120 até o fim do mês');
+
+    useMascotStore.getState().setDevOverride('sad');
+    expect(TIPS.sad).toContain(useMascotStore.getState().tip.text);
+    useMascotStore.getState().nextTip({ force: true });
+    expect(TIPS.sad).toContain(useMascotStore.getState().tip.text);
+  });
+
   it('dismissBubble fecha o balão', () => {
     useMascotStore.getState().nextTip();
     expect(useMascotStore.getState().bubbleOpen).toBe(true);

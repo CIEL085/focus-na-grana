@@ -11,6 +11,7 @@
 import type { GoalPace } from '@/lib/goals';
 import type { InvoiceStatus } from '@/lib/invoices';
 import type { LeftoverStatus, MonthSummary, NetWorth } from '@/lib/balances';
+import type { ProjectionResult, ProjectionScenario, UpcomingBill } from '@/lib/projection';
 import type {
   Account,
   BalanceAdjustment,
@@ -308,11 +309,33 @@ export interface CashFlowPoint {
   balance: Cents;
 }
 
+export interface CategorySpending {
+  categoryId: string;
+  name: string;
+  /** Cor da categoria (dado do usuário). */
+  color: string;
+  /** Despesas de cada mês do relatório, na ordem de `months`. */
+  totals: Cents[];
+}
+
+export interface CategorySpendingReport {
+  /** Do mais antigo ao mais novo. */
+  months: YearMonth[];
+  /** Ordenadas pelo total do último mês (maior primeiro). */
+  categories: CategorySpending[];
+}
+
 export interface ReportsService {
   monthOverview(month: YearMonth): Promise<MonthOverview>;
   /** Fluxo dos `months` meses que terminam em `endMonth` (inclusive), do mais antigo ao mais novo. */
   cashFlow(endMonth: YearMonth, months?: number): Promise<CashFlowPoint[]>;
   netWorth(): Promise<NetWorth>;
+  /** Saldo projetado mês a mês a partir do mês atual (§4.6), com o cenário opcional do simulador. */
+  projection(months: number, scenario?: ProjectionScenario): Promise<ProjectionResult>;
+  /** Despesas por categoria nos `months` meses até `endMonth` (crédito no mês do vencimento da fatura). */
+  categorySpending(endMonth: YearMonth, months?: number): Promise<CategorySpendingReport>;
+  /** Contas e faturas atrasadas e as que vencem de hoje até `days` dias. */
+  upcomingBills(days?: number): Promise<UpcomingBill[]>;
 }
 
 // ----------------------------------------------------------------- agregado

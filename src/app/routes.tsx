@@ -11,17 +11,26 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     HydrateFallback: RouteLoading,
     children: [
-      { index: true, element: <PlaceholderPage title="Dashboard" /> },
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('@/features/dashboard/DashboardPage')).DashboardPage }),
+      },
       { path: 'cartoes', lazy: async () => ({ Component: (await import('@/features/cards/CardsPage')).CardsPage }) },
       {
         path: 'cartoes/:id',
         lazy: async () => ({ Component: (await import('@/features/cards/CardDetailPage')).CardDetailPage }),
       },
-      { path: 'fixas', element: <PlaceholderPage title="Despesas fixas e dívidas" /> },
-      { path: 'variaveis', element: <PlaceholderPage title="Gastos variáveis" /> },
-      { path: 'ganhos', element: <PlaceholderPage title="Ganhos" /> },
+      { path: 'fixas', lazy: async () => ({ Component: (await import('@/features/fixed/FixedPage')).FixedPage }) },
+      {
+        path: 'variaveis',
+        lazy: async () => ({ Component: (await import('@/features/variable/VariablePage')).VariablePage }),
+      },
+      { path: 'ganhos', lazy: async () => ({ Component: (await import('@/features/income/IncomePage')).IncomePage }) },
       { path: 'projecao', element: <PlaceholderPage title="Projeção" /> },
-      { path: 'carteira', element: <PlaceholderPage title="Carteira" /> },
+      {
+        path: 'carteira',
+        lazy: async () => ({ Component: (await import('@/features/wallet/WalletPage')).WalletPage }),
+      },
       { path: 'investimentos', element: <PlaceholderPage title="Investimentos" /> },
       { path: 'metas', element: <PlaceholderPage title="Metas" /> },
       { path: 'metas/:id', element: <PlaceholderPage title="Detalhe da meta" /> },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { FOX_POSES } from './fox-poses';
-import { bubbleDurationMs, pickTip, TIPS, tipIntervalMs } from './tips';
+import { bubbleDurationMs, pickMixedTip, pickTip, TIPS, tipIntervalMs } from './tips';
 
 describe('tips', () => {
   it('tem frases para os 15 estados, ao menos duas cada, sem duplicatas', () => {
@@ -35,5 +35,23 @@ describe('tips', () => {
 
   it('o balão dura mais para frases mais longas', () => {
     expect(bubbleDurationMs('a'.repeat(100))).toBeGreaterThan(bubbleDurationMs('a'));
+  });
+});
+
+describe('pickMixedTip', () => {
+  const context = ['A', 'B', 'C'];
+
+  it('sem frases da situação, usa só o banco do estado', () => {
+    expect(TIPS.happy).toContain(pickMixedTip('happy', null, [], 0));
+  });
+
+  it('a cada 3 vezes, 2 falam da situação (em ordem, a mais importante primeiro) e 1 é genérica', () => {
+    const turns = [0, 1, 2, 3, 4, 5, 6].map((turn) => pickMixedTip('happy', null, context, turn, () => 0));
+    expect(turns).toEqual(['A', 'B', TIPS.happy[0], 'C', 'A', TIPS.happy[0], 'B']);
+  });
+
+  it('não repete a frase anterior', () => {
+    expect(pickMixedTip('happy', 'A', context, 0)).toBe('B');
+    expect(TIPS.happy).toContain(pickMixedTip('happy', 'A', ['A'], 0));
   });
 });

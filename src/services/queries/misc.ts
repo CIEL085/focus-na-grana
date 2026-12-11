@@ -1,6 +1,7 @@
 /** Dicas, configurações e relatórios (resumo do mês, fluxo, patrimônio). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { ProjectionScenario } from '@/lib/projection';
 import type { YearMonth } from '@/types/entities';
 import type { SettingsUpdate } from '@/types/schemas';
 
@@ -51,4 +52,28 @@ export function useCashFlow(endMonth: YearMonth, months = 6) {
 
 export function useNetWorth() {
   return useQuery({ queryKey: queryKeys.reports.netWorth, queryFn: () => services.reports.netWorth() });
+}
+
+/** Saldo projetado para os próximos `months` meses a partir do mês atual (com cenário do simulador, se houver). */
+export function useProjection(months = 6, scenario?: ProjectionScenario) {
+  return useQuery({
+    queryKey: queryKeys.reports.projection(months, scenario),
+    queryFn: () => services.reports.projection(months, scenario),
+  });
+}
+
+/** Despesas por categoria nos `months` meses até `endMonth`. */
+export function useCategorySpending(endMonth: YearMonth, months = 6) {
+  return useQuery({
+    queryKey: queryKeys.reports.categorySpending(endMonth, months),
+    queryFn: () => services.reports.categorySpending(endMonth, months),
+  });
+}
+
+/** Contas e faturas atrasadas e as que vencem nos próximos `days` dias. */
+export function useUpcomingBills(days = 15) {
+  return useQuery({
+    queryKey: queryKeys.reports.upcomingBills(days),
+    queryFn: () => services.reports.upcomingBills(days),
+  });
 }

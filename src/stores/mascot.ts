@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { pickTip } from '@/components/mascot/tips';
+import { pickMixedTip, pickTip } from '@/components/mascot/tips';
 import { useUiPreferences } from '@/stores/ui-preferences';
 import type { MascotState } from '@/types';
 
@@ -21,17 +21,20 @@ export interface MascotTip {
 
 interface MascotStoreState {
   /**
-   * Estado base. É o ponto de plug do motor da Etapa 4 (§5.3): ele calcula o estado a partir dos dados
-   * (alert > worried > sad > celebrate > proud > happy > idle) e chama `setDerivedState(state: MascotState)`
-   * num efeito montado uma vez no layout. Até lá fica em 'idle'.
+   * Estado base, calculado dos dados pelo motor do Fox (§5.3, `useMascotEngine`, montado uma vez no FoxSlot):
+   * alert > worried > sad > celebrate > proud > happy > idle. Sem dados fica em 'idle'.
    */
   derivedState: MascotState;
+  /** Frases sobre a situação real (com valores), da mais importante para a menos. Vazio = só o banco genérico. */
+  contextTips: string[];
   reaction: { state: MascotState; message: string | null } | null;
   devOverride: MascotState | null;
   tip: MascotTip;
   bubbleOpen: boolean;
 
   setDerivedState: (state: MascotState) => void;
+  /** Troca as frases da situação. Mudou o conteúdo: a próxima dica volta a ser a mais importante. */
+  setContextTips: (tips: readonly string[]) => void;
   /** Reação pontual: mostra `state` (e `message`, se houver) por `durationMs` e volta ao estado base. */
   reactTo: (state: MascotState, message?: string, durationMs?: number) => void;
   /** Nova dica para o estado atual (clique, rotação, troca de tela). Sem `force`, não atropela reação com mensagem. */
@@ -48,6 +51,8 @@ const GREETED_KEY = 'fng-fox-greeted';
 
 let reactionTimer: ReturnType<typeof setTimeout> | undefined;
 let tipCounter = 0;
+/** Vezes que `nextTip` rodou desde a última troca das frases da situação. */
+let contextTurn = 0;
 
 function makeTip(state: MascotState, previous: string | null, text?: string): MascotTip {
   tipCounter += 1;
@@ -72,6 +77,7 @@ function markGreeted(): void {
 
 export const useMascotStore = create<MascotStoreState>()((set, get) => ({
   derivedState: 'idle',
+  contextTips: [],
   reaction: null,
   devOverride: null,
   tip: { text: '', id: 0 },
@@ -79,6 +85,13 @@ export const useMascotStore = create<MascotStoreState>()((set, get) => ({
 
   setDerivedState: (derivedState) => {
     set({ derivedState });
+  },
+
+  setContextTips: (tips) => {
+    const current = get().contextTips;
+    if (tips.length === current.length && tips.every((t, i) => t === current[i])) return;
+    contextTurn = 0;
+    set({ contextTips: [...tips] });
   },
 
   reactTo: (state, message, durationMs = DEFAULT_REACTION_MS) => {
@@ -96,7 +109,11 @@ export const useMascotStore = create<MascotStoreState>()((set, get) => ({
   nextTip: ({ force = false } = {}) => {
     const s = get();
     if (!force && s.reaction?.message) return;
-    set({ tip: makeTip(resolveMascotState(s), s.tip.text), bubbleOpen: true });
+    const state = resolveMascotState(s);
+    // Override de dev e reação pontual mostram a frase do estado, não a da situação
+    const context = s.devOverride || s.reaction ? [] : s.contextTips;
+    const text = pickMixedTip(state, s.tip.text, context, contextTurn++);
+    set({ tip: makeTip(state, s.tip.text, text), bubbleOpen: true });
   },
 
   dismissBubble: () => {

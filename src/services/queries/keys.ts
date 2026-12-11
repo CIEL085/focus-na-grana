@@ -4,6 +4,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { ProjectionScenario } from '@/lib/projection';
 import type { YearMonth } from '@/types/entities';
 
 import type { ListOptions, TipFilters, TransactionFilters } from '../types';
@@ -72,6 +73,11 @@ export const queryKeys = {
     month: (month: YearMonth) => ['reports', 'month', month] as const,
     cashFlow: (endMonth: YearMonth, months: number) => ['reports', 'cashFlow', endMonth, months] as const,
     netWorth: ['reports', 'netWorth'] as const,
+    projection: (months: number, scenario?: ProjectionScenario) =>
+      ['reports', 'projection', months, scenario ?? {}] as const,
+    categorySpending: (endMonth: YearMonth, months: number) =>
+      ['reports', 'categorySpending', endMonth, months] as const,
+    upcomingBills: (days: number) => ['reports', 'upcomingBills', days] as const,
   },
 } as const;
 
