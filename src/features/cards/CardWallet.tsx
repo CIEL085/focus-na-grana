@@ -7,7 +7,7 @@ import { IconButton, springs } from '@/components/ui';
 import { useReducedMotionEffective } from '@/stores/ui-preferences';
 import type { Card } from '@/types/entities';
 
-import { STACK_BEHIND, stackDepth, wrapIndex } from './card-view';
+import { backCardSelectors, STACK_BEHIND, stackDepth, wrapIndex } from './card-view';
 
 interface CardWalletProps {
   cards: Card[];
@@ -22,14 +22,22 @@ const STACK_STEP_PX = 16;
 
 /**
  * Wallet empilhada (§4.2): o cartão ativo na frente (inclina e vira), os próximos aparecem atrás.
- * Troca com setas do teclado, botões, arraste lateral ou clicando no cartão de trás.
+ * Troca com setas do teclado, botões, arraste lateral ou clicando na borda do cartão de trás.
+ * Ao trocar, o foco que estava num cartão (que fica inerte) passa para a região do carrossel, que é estável.
  */
 export function CardWallet({ cards, active, onActiveChange }: CardWalletProps) {
   const reduced = useReducedMotionEffective();
   const count = cards.length;
   const swipeStart = useRef<number | null>(null);
+  const regionRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const select = (index: number) => {
+    // O cartão (ou a borda) com foco vai ficar inerte/sumir: o foco passa para a região, que não muda.
+    if (stackRef.current?.contains(document.activeElement)) regionRef.current?.focus();
+    onActiveChange(index);
+  };
   const go = (delta: number) => {
-    onActiveChange(wrapIndex(active + delta, count));
+    select(wrapIndex(active + delta, count));
   };
   const current = cards[active];
 
@@ -51,11 +59,13 @@ export function CardWallet({ cards, active, onActiveChange }: CardWalletProps) {
 
   return (
     <div
+      ref={regionRef}
       role="region"
       aria-roledescription="carrossel"
       aria-label="Seus cartões"
+      tabIndex={-1}
       onKeyDown={onKeyDown}
-      className="mx-auto flex w-full max-w-sm flex-col items-center gap-4"
+      className="rounded-card focus-visible:ring-brand-500/60 mx-auto flex w-full max-w-sm flex-col items-center gap-4 outline-none focus-visible:ring-3"
     >
       <div
         className="relative w-full"
@@ -68,7 +78,7 @@ export function CardWallet({ cards, active, onActiveChange }: CardWalletProps) {
           swipeStart.current = null;
         }}
       >
-        <div className="relative aspect-[1.586] w-full">
+        <div ref={stackRef} className="relative aspect-[1.586] w-full">
           {cards.map((card, index) => {
             const { depth, visible } = stackDepth(index, active, count);
             const front = depth === 0;
@@ -86,16 +96,32 @@ export function CardWallet({ cards, active, onActiveChange }: CardWalletProps) {
                 }}
                 transition={springs.soft}
                 inert={!front}
-                onClick={
-                  front
-                    ? undefined
-                    : () => {
-                        onActiveChange(index);
-                      }
-                }
               >
-                <CreditCard3D card={card} interactive={front} className={front ? '' : 'cursor-pointer'} />
+                <CreditCard3D card={card} interactive={front} />
               </motion.div>
+            );
+          })}
+          {backCardSelectors(count, active).map(({ index, depth }) => {
+            const card = cards[index];
+            if (!card) return null;
+            // Só a faixa que aparece acima do cartão da frente (o resto está coberto); a escala encolhe as laterais.
+            return (
+              <button
+                key={card.id}
+                type="button"
+                aria-label={`Mostrar ${card.nickname}, final ${card.last4}`}
+                className="rounded-t-card focus-visible:ring-brand-500/60 absolute cursor-pointer outline-none focus-visible:ring-3"
+                style={{
+                  top: -depth * STACK_STEP_PX,
+                  height: STACK_STEP_PX,
+                  left: `${depth * 3}%`,
+                  right: `${depth * 3}%`,
+                  zIndex: count + 1,
+                }}
+                onClick={() => {
+                  select(index);
+                }}
+              />
             );
           })}
         </div>
