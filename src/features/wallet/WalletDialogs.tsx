@@ -208,7 +208,7 @@ function AccountForm({ account, onSaved }: { account: Account | undefined; onSav
                     />
                     <span
                       className={cn(
-                        'rounded-input border-border flex size-10 items-center justify-center border',
+                        'rounded-input border-border-control flex size-10 items-center justify-center border',
                         'peer-checked:border-brand-500 peer-checked:bg-brand-500/10 peer-focus-visible:ring-brand-500/60 peer-focus-visible:ring-3',
                       )}
                     >
