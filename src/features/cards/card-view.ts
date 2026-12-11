@@ -1,5 +1,4 @@
 /** Lógica pura das telas de cartões (wallet, fatura, gráficos). */
-import type { ProgressTone } from '@/components/ui';
 import type { InvoiceStatus } from '@/lib/invoices';
 import type { Invoice } from '@/services/types';
 import type { Category, Cents, IsoDate, Transaction } from '@/types/entities';
@@ -20,10 +19,33 @@ export const isPayable = (invoice: Pick<Invoice, 'status' | 'total'>) =>
   (invoice.status === 'closed' || invoice.status === 'overdue') && invoice.total > 0;
 
 /** Cor da barra de limite: avisa a partir de 70% (mesmo corte do Fox) e alerta a partir de 90%. */
-export function usageTone(usedRatio: number): ProgressTone {
-  if (usedRatio >= 0.9) return 'danger';
-  if (usedRatio >= 0.7) return 'warning';
-  return 'brand';
+/** Paradas da cor do limite disponível, da folga ao fim: verde → amarelo → laranja da marca → vermelho. */
+const LIMIT_STOPS: readonly { at: number; token: string }[] = [
+  { at: 1, token: '--success' },
+  { at: 0.6, token: '--success' },
+  { at: 0.4, token: '--warning' },
+  { at: 0.2, token: '--brand-500' },
+  { at: 0.05, token: '--danger' },
+  { at: 0, token: '--danger' },
+];
+
+/**
+ * Cor da barra de limite pela fração ainda disponível (0 a 1), mudando aos poucos entre os tokens da paleta.
+ * Devolve CSS pronto: `var(--token)` ou `color-mix` entre dois tokens vizinhos.
+ */
+export function limitColor(availableRatio: number): string {
+  const r = Math.min(Math.max(availableRatio, 0), 1);
+  for (let i = 1; i < LIMIT_STOPS.length; i++) {
+    const hi = LIMIT_STOPS[i - 1];
+    const lo = LIMIT_STOPS[i];
+    if (!hi || !lo || r < lo.at) continue;
+    if (hi.token === lo.token) return `var(${lo.token})`;
+    const towardHi = Math.round(((r - lo.at) / (hi.at - lo.at)) * 100);
+    if (towardHi >= 100) return `var(${hi.token})`;
+    if (towardHi <= 0) return `var(${lo.token})`;
+    return `color-mix(in oklab, var(${hi.token}) ${towardHi}%, var(${lo.token}))`;
+  }
+  return 'var(--danger)';
 }
 
 export const wrapIndex = (index: number, count: number) => (count > 0 ? ((index % count) + count) % count : 0);

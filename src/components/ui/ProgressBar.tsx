@@ -25,6 +25,8 @@ interface ProgressBarProps {
   label: string;
   /** Texto lido pelo leitor de tela no lugar da porcentagem (ex.: "R$ 1.200 de R$ 3.000"). */
   valueText?: string;
+  /** Cor da barra em CSS (só a partir de tokens, ex.: `color-mix(...)` de `var(--success)`); substitui `tone`. */
+  color?: string;
   className?: string;
 }
 
@@ -36,6 +38,7 @@ export function ProgressBar({
   size = 'md',
   label,
   valueText,
+  color,
   className,
 }: ProgressBarProps) {
   const reduced = useReducedMotionEffective();
@@ -57,7 +60,8 @@ export function ProgressBar({
     >
       <Progress.Indicator asChild>
         <motion.div
-          className={cn('h-full w-full origin-left rounded-full', progressToneClasses[tone])}
+          className={cn('h-full w-full origin-left rounded-full', color ? null : progressToneClasses[tone])}
+          style={color ? { backgroundColor: color } : {}}
           initial={{ scaleX: reduced ? ratio : 0 }}
           animate={{ scaleX: ratio }}
           transition={reduced ? { duration: 0 } : { duration: durations.slow, ease: easeOut }}

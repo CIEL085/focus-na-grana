@@ -4,7 +4,7 @@ import type { Invoice } from '@/services/types';
 import type { Card, Transaction } from '@/types/entities';
 
 import { cardToFormValues, EMPTY_CARD_FORM, previewFromForm, validateCardForm, type CardFormValues } from './card-form';
-import { groupByDay, invoiceWindow, spendingByCategory, stackDepth, usageTone, wrapIndex } from './card-view';
+import { groupByDay, invoiceWindow, spendingByCategory, stackDepth, limitColor, wrapIndex } from './card-view';
 
 const filled: CardFormValues = {
   ...EMPTY_CARD_FORM,
@@ -88,8 +88,17 @@ describe('wallet', () => {
     ]);
   });
 
-  it('usageTone avisa a partir de 70% e alerta a partir de 90%', () => {
-    expect([0.5, 0.7, 0.89, 0.9, 1.4].map(usageTone)).toEqual(['brand', 'warning', 'warning', 'danger', 'danger']);
+  it('limitColor vai de verde a vermelho passando por amarelo e laranja, só com tokens', () => {
+    expect(limitColor(1)).toBe('var(--success)');
+    expect(limitColor(0.7)).toBe('var(--success)');
+    expect(limitColor(0.4)).toBe('var(--warning)');
+    expect(limitColor(0.2)).toBe('var(--brand-500)');
+    expect(limitColor(0.05)).toBe('var(--danger)');
+    expect(limitColor(0)).toBe('var(--danger)');
+    expect(limitColor(-0.3)).toBe('var(--danger)');
+    expect(limitColor(0.5)).toBe('color-mix(in oklab, var(--success) 50%, var(--warning))');
+    expect(limitColor(0.3)).toBe('color-mix(in oklab, var(--warning) 50%, var(--brand-500))');
+    for (let r = 0; r <= 1; r += 0.01) expect(limitColor(r)).not.toMatch(/#|rgb|hsl/);
   });
 });
 

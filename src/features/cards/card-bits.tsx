@@ -6,40 +6,40 @@ import type { InvoiceStatus } from '@/lib/invoices';
 import { formatBRL } from '@/lib/money';
 import type { CardUsage } from '@/services/types';
 
-import { INVOICE_STATUS, usageTone } from './card-view';
+import { INVOICE_STATUS, limitColor } from './card-view';
 
 export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
   const meta = INVOICE_STATUS[status];
   return <Badge tone={meta.tone}>{meta.label}</Badge>;
 }
 
-/** Limite usado/disponível com barra (avisa a partir de 70%). */
+/** Limite com barra do que ainda está disponível: começa cheia e verde e vai esvaziando até o vermelho. */
 export function LimitUsage({ usage, compact = false }: { usage: CardUsage; compact?: boolean }) {
   const { card, used, available, usedRatio } = usage;
-  const valueText = `${formatBRL(used)} usados de ${formatBRL(card.limit)}`;
+  const valueText = `${formatBRL(Math.max(available, 0))} disponíveis de ${formatBRL(card.limit)}`;
   return (
     <div className="flex flex-col gap-2">
       {compact ? null : (
         <div className="flex items-baseline justify-between gap-3 text-sm">
-          <span className="text-muted">Limite usado</span>
-          <span className="tabular font-medium">{Math.round(usedRatio * 100)}%</span>
+          <span className="text-muted">Limite disponível</span>
+          <span className="tabular font-medium">{Math.max(0, Math.round((1 - usedRatio) * 100))}%</span>
         </div>
       )}
       <ProgressBar
-        value={used}
+        value={Math.max(available, 0)}
         max={card.limit}
-        tone={usageTone(usedRatio)}
+        color={limitColor(1 - usedRatio)}
         size={compact ? 'sm' : 'md'}
-        label={`Limite usado do ${card.nickname}`}
+        label={`Limite disponível do ${card.nickname}`}
         valueText={valueText}
       />
       <div className="text-muted flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs">
         <span>
-          Usado <span className="text-primary tabular font-medium">{formatBRL(used)}</span>
-        </span>
-        <span>
           {available >= 0 ? 'Disponível ' : 'Acima do limite '}
           <span className="text-primary tabular font-medium">{formatBRL(Math.abs(available))}</span>
+        </span>
+        <span>
+          Usado <span className="text-primary tabular font-medium">{formatBRL(used)}</span>
         </span>
       </div>
     </div>
