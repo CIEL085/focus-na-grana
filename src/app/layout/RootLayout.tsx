@@ -1,43 +1,160 @@
-import { NavLink, Outlet } from 'react-router';
+import { Plus } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useLocation } from 'react-router';
 
-const links = [
-  ['/', 'Dashboard'],
-  ['/cartoes', 'Cartões'],
-  ['/fixas', 'Fixas'],
-  ['/variaveis', 'Variáveis'],
-  ['/ganhos', 'Ganhos'],
-  ['/projecao', 'Projeção'],
-  ['/carteira', 'Carteira'],
-  ['/investimentos', 'Investimentos'],
-  ['/metas', 'Metas'],
-  ['/dicas', 'Dicas'],
-  ['/personalizar', 'Personalizar'],
-  ['/configuracoes', 'Configurações'],
-] as const;
+import { cn, usePressableClasses } from '@/components/ui';
+import { useReducedMotion, useUiPreferences } from '@/stores/ui-preferences';
 
-/** Layout provisório da Etapa 0. A Etapa 1 troca por sidebar/barra inferior, topbar e área do Fox. */
+import { AmbientGradient } from './AmbientGradient';
+import { CommandPalette } from './CommandPalette';
+import { FoxSlot } from './FoxSlot';
+import { MobileNav } from './MobileNav';
+import { matchesNavItem, navItems } from './nav-items';
+import { PageTransition } from './PageTransition';
+import { QuickAddDialog } from './QuickAddDialog';
+import { Sidebar } from './Sidebar';
+import { Topbar } from './Topbar';
+import { DESKTOP_QUERY, useMediaQuery } from './use-media-query';
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+/**
+ * Layout base (§3): sidebar recolhível (desktop/tablet), barra inferior (celular), topbar com mês,
+ * busca e tema, área do Fox e transição entre páginas.
+ */
 export function RootLayout() {
+  const { pathname } = useLocation();
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const reduced = useReducedMotion();
+  const pressable = usePressableClasses();
+
+  const desktopCollapsed = useUiPreferences((s) => s.sidebarCollapsed);
+  const setDesktopCollapsed = useUiPreferences((s) => s.setSidebarCollapsed);
+  // Tablet: começa recolhida; expandir é temporário e flutua sobre o conteúdo
+  const [tabletExpanded, setTabletExpanded] = useState(false);
+  const collapsed = isDesktop ? desktopCollapsed : !tabletExpanded;
+  const overlay = !isDesktop && tabletExpanded;
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  // Atalhos globais: Ctrl/⌘ K ou "/" abre a busca; N abre o lançamento rápido
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setTabletExpanded(false);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        setQuickAddOpen(true);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  // Título da aba acompanha a tela
+  useEffect(() => {
+    const item = navItems.find((i) => matchesNavItem(pathname, i));
+    document.title = item ? `${item.label} · Focus na Grana` : 'Focus na Grana';
+  }, [pathname]);
+
+  const style = { '--content-offset': collapsed || overlay ? '4.75rem' : '16rem' } as CSSProperties;
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 p-4 md:p-8">
-      <nav aria-label="Principal" className="flex flex-wrap gap-2">
-        {links.map(([to, label]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) =>
-              `rounded-chip border px-3 py-1 text-sm ${
-                isActive ? 'border-brand-500 bg-brand-500 text-on-brand' : 'border-border text-muted hover:text-primary'
-              }`
-            }
+    <div style={style} className="min-h-dvh">
+      <a
+        href="#conteudo"
+        className="bg-brand-500 text-on-brand sr-only z-100 rounded-input px-4 py-2 text-sm font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Pular para o conteúdo
+      </a>
+
+      <Sidebar
+        collapsed={collapsed}
+        overlay={overlay}
+        onToggle={() => {
+          if (isDesktop) setDesktopCollapsed(!desktopCollapsed);
+          else setTabletExpanded((v) => !v);
+        }}
+        onNavigate={() => {
+          setTabletExpanded(false);
+        }}
+      />
+      {overlay ? (
+        <div
+          aria-hidden
+          className="bg-primary/20 dark:bg-base/60 fixed inset-0 z-35 hidden backdrop-blur-[2px] sm:block"
+          onClick={() => {
+            setTabletExpanded(false);
+          }}
+        />
+      ) : null}
+
+      <div
+        className={cn(
+          'flex min-h-dvh flex-col sm:pl-(--content-offset)',
+          !reduced && 'transition-[padding] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]',
+        )}
+      >
+        <Topbar
+          onOpenSearch={() => {
+            setSearchOpen(true);
+          }}
+          onQuickAdd={() => {
+            setQuickAddOpen(true);
+          }}
+        />
+        <main id="conteudo" tabIndex={-1} className="relative isolate flex-1 outline-none">
+          <AmbientGradient />
+          <div
+            className={cn(
+              'mx-auto w-full max-w-7xl px-[max(1rem,env(safe-area-inset-left))] py-6 sm:px-6 lg:px-8 lg:py-8',
+              // Espaço para a barra inferior + botão flutuante (celular) e para o Fox (desktop)
+              'pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-36',
+            )}
           >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      <main>
-        <Outlet />
-      </main>
+            <PageTransition />
+          </div>
+        </main>
+      </div>
+
+      <MobileNav />
+
+      <button
+        type="button"
+        aria-label="Lançamento rápido"
+        onClick={() => {
+          setQuickAddOpen(true);
+        }}
+        className={cn(
+          'bg-brand-500 text-on-brand shadow-glow hover:bg-brand-400 active:bg-brand-600 fixed right-4 z-30 flex size-14 items-center justify-center rounded-full sm:hidden',
+          'bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] transition-[scale,background-color] duration-150',
+          pressable,
+        )}
+      >
+        <Plus aria-hidden className="size-6" strokeWidth={2.5} />
+      </button>
+
+      <FoxSlot />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+      <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
     </div>
   );
 }

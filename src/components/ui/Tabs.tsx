@@ -1,0 +1,65 @@
+import { motion } from 'motion/react';
+import { Tabs as TabsPrimitive } from 'radix-ui';
+import { useId, useMemo, type ComponentProps } from 'react';
+
+import { cn } from './cn';
+import { springs } from './motion';
+import { TabsStateContext, useTabsState } from './tabs-context';
+import { useControllableState } from './use-controllable-state';
+
+type TabsProps = Omit<ComponentProps<typeof TabsPrimitive.Root>, 'value' | 'defaultValue' | 'onValueChange'> & {
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+};
+
+export function Tabs({ value, defaultValue = '', onValueChange, ...props }: TabsProps) {
+  const [current, setCurrent] = useControllableState({ value, defaultValue, onChange: onValueChange });
+  const indicatorId = useId();
+  const state = useMemo(() => ({ value: current, indicatorId }), [current, indicatorId]);
+  return (
+    <TabsStateContext value={state}>
+      <TabsPrimitive.Root value={current} onValueChange={setCurrent} {...props} />
+    </TabsStateContext>
+  );
+}
+
+export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+  return (
+    <TabsPrimitive.List
+      className={cn('border-border flex max-w-full items-center gap-1 overflow-x-auto border-b', className)}
+      {...props}
+    />
+  );
+}
+
+export function TabsTrigger({ className, children, value, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const state = useTabsState();
+  const active = state.value === value;
+  return (
+    <TabsPrimitive.Trigger
+      value={value}
+      className={cn(
+        'text-muted relative -mb-px flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap',
+        'hover:text-primary transition-colors duration-150 data-[state=active]:text-primary',
+        'disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {active ? (
+        <motion.span
+          aria-hidden
+          layoutId={`${state.indicatorId}-aba`}
+          transition={springs.snappy}
+          className="bg-brand-500 absolute inset-x-2 bottom-0 h-0.5 rounded-full"
+        />
+      ) : null}
+    </TabsPrimitive.Trigger>
+  );
+}
+
+export function TabsContent({ className, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content className={cn('pt-5 outline-none', className)} {...props} />;
+}
