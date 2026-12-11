@@ -14,14 +14,17 @@
  * - O estado é tratado como IMUTÁVEL e `run` devolve cópias: quem consome não mexe no estado interno.
  */
 import { todayISO } from '@/lib/dates';
+import { invoiceMonthForCard } from '@/lib/invoices';
 import { generateMockData } from '@/mocks/generator';
-import type { AppData, IsoDate } from '@/types/entities';
+import type { AppData, Card, IsoDate } from '@/types/entities';
 import { appDataSchema } from '@/types/schemas';
 
 import { PersistenceError } from '../errors';
 
 export const STORAGE_KEY = 'fng-data-v1';
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
+/** Onde vai o texto original quando o estado salvo é inválido, antes de o seed sobrescrever tudo. */
+export const CORRUPT_KEY = `${STORAGE_KEY}-corrompido`;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -84,6 +87,46 @@ function warn(message: string): void {
   if (import.meta.env.DEV) console.warn(`[mock] ${message}`);
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * v1 → v2: lançamentos de crédito sem `invoiceMonth` ganham o mês calculado pela regra atual do cartão (o melhor
+ * que dá, o dado antigo não guardou a regra de então) e parcelas de 0 centavos (bug de build antigo) são descartadas,
+ * só o registro. Dado fora do formato é deixado como está para o schema decidir.
+ */
+export function migrateV1(data: unknown): unknown {
+  if (!isRecord(data) || !Array.isArray(data.transactions)) return data;
+  const cards = new Map<string, Card>();
+  if (Array.isArray(data.cards))
+    for (const c of data.cards) if (isRecord(c)) cards.set(String(c.id), c as unknown as Card);
+  const transactions = (data.transactions as unknown[])
+    .filter((t) => !(isRecord(t) && t.amount === 0))
+    .map((t): unknown => {
+      if (!isRecord(t) || t.paymentMethod !== 'credit' || t.invoiceMonth !== undefined) return t;
+      const card = cards.get(String(t.cardId));
+      if (!card || typeof t.date !== 'string') return t;
+      try {
+        return {
+          ...t,
+          invoiceMonth: invoiceMonthForCard(t.date, card, (isRecord(t.installment) ? Number(t.installment.n) : 1) - 1),
+        };
+      } catch {
+        return t; // data inválida: o schema cuida
+      }
+    });
+  return { ...data, transactions };
+}
+
+/** Guarda o texto que vai ser descartado em outra chave (melhor esforço) para o usuário não perder tudo em silêncio. */
+function backupCorrupt(raw: string): void {
+  try {
+    getStorage().setItem(CORRUPT_KEY, raw);
+    warn(`Texto original guardado em "${CORRUPT_KEY}".`);
+  } catch {
+    warn('Não foi possível guardar o texto original antes de descartar.');
+  }
+}
+
 /** Estado salvo, validado. `null` se não há nada salvo ou se o que há é inválido (descartado). */
 function load(): AppData | null {
   let raw: string | null;
@@ -96,19 +139,30 @@ function load(): AppData | null {
   if (cache?.raw === raw) return cache.data;
   try {
     const parsed = JSON.parse(raw) as Partial<Persisted> | null;
-    if (parsed?.version !== STORAGE_VERSION) {
-      warn(`Versão salva (${String(parsed?.version)}) diferente da esperada: dados descartados e seed refeito.`);
+    const version = parsed?.version;
+    if (version !== STORAGE_VERSION && version !== 1) {
+      warn(`Versão salva (${String(version)}) desconhecida: dados descartados e seed refeito.`);
+      backupCorrupt(raw);
       return null;
     }
-    const result = appDataSchema.safeParse(parsed.data);
+    const result = appDataSchema.safeParse(version === 1 ? migrateV1(parsed?.data) : parsed?.data);
     if (!result.success) {
       warn(`Estado salvo inválido (${result.error.issues[0]?.message ?? 'formato'}): descartado e seed refeito.`);
+      backupCorrupt(raw);
       return null;
     }
     cache = { raw, data: result.data };
+    if (version === 1) {
+      try {
+        writeState(result.data); // grava já migrado (v2); se falhar, segue com o migrado em memória
+      } catch {
+        // o texto v1 continua salvo e é migrado de novo na próxima leitura
+      }
+    }
     return result.data;
   } catch {
     warn('Estado salvo ilegível (JSON inválido): descartado e seed refeito.');
+    backupCorrupt(raw);
     return null;
   }
 }

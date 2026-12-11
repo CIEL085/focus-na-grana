@@ -14,7 +14,7 @@
  */
 import { accountBalanceEvents } from '@/lib/balances';
 import { addMonthsToMonth, dateInMonth, daysInMonth, monthOf, todayISO } from '@/lib/dates';
-import { dueDateFor, invoiceMonthFor, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
+import { dueDateOf, invoiceMonthForCard, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
 import { splitInstallments } from '@/lib/money';
 import type {
   Account,
@@ -188,7 +188,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       ...(spec.debtId !== undefined && { debtId: spec.debtId }),
       // Mês da fatura gravado na criação, como o serviço faz (a fatura fechada não muda se o fechamento mudar).
       ...(creditCard && {
-        invoiceMonth: invoiceMonthFor(spec.date, creditCard.closingDay, (spec.installment?.n ?? 1) - 1),
+        invoiceMonth: invoiceMonthForCard(spec.date, creditCard, (spec.installment?.n ?? 1) - 1),
       }),
     };
     transactions.push(tx);
@@ -753,7 +753,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     const [cardId = '', invoiceMonth = ''] = key.split('|');
     const card = cardById.get(cardId);
     if (!card) continue;
-    const due = dueDateFor(invoiceMonth, card.closingDay, card.dueDay);
+    const due = dueDateOf(card, invoiceMonth);
     if (due >= today) continue;
     const invoiceTxs = transactions.filter(
       (t) => t.cardId === cardId && isCreditTransaction(t) && invoiceMonthOfTransaction(t, card) === invoiceMonth,

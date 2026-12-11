@@ -4,8 +4,9 @@
  * - Compra com dia ANTERIOR ao `closingDay` entra na fatura que fecha naquele mês; compra NO dia do
  *   fechamento ou depois entra na do mês seguinte.
  * - Parcela `n` cai na fatura base + (n − 1) meses.
- * - O mês da fatura é GRAVADO no lançamento (`invoiceMonth`) na criação: mudar o dia de fechamento do cartão
- *   depois só afeta lançamentos novos, nunca faturas já fechadas. Sem o campo (dado antigo), calcula pela regra atual.
+ * - O mês da fatura é GRAVADO no lançamento (`invoiceMonth`) na criação.
+ * - Mudar fechamento/vencimento vale a partir do PRÓXIMO ciclo (`Card.rules`, ver `withNewCardRule`): cada fatura
+ *   usa a regra vigente para o seu mês; faturas já fechadas mantêm fechamento, vencimento e status.
  * - Vencimento: `dueDay` do mês do fechamento se `dueDay > closingDay`; senão, do mês seguinte.
  * - Dia 31 em mês curto: o dia é limitado ao último dia do mês (fechamento e vencimento).
  */
@@ -13,7 +14,45 @@ import type { Card, Cents, InvoicePayment, IsoDate, Transaction, YearMonth } fro
 
 import { addMonthsToMonth, dateInMonth, daysInMonth, monthOf } from './dates';
 
-type CardRules = Pick<Card, 'closingDay' | 'dueDay'>;
+type CardRules = Pick<Card, 'closingDay' | 'dueDay' | 'rules'>;
+
+/** Regra (fechamento/vencimento) vigente para a fatura do mês `invoiceMonth`. */
+export function ruleFor(card: CardRules, invoiceMonth: YearMonth): { closingDay: number; dueDay: number } {
+  let found: { closingDay: number; dueDay: number } = card;
+  for (const r of card.rules ?? []) if (r.fromInvoiceMonth <= invoiceMonth) found = r;
+  return found;
+}
+
+export const closingDateOf = (card: CardRules, invoiceMonth: YearMonth): IsoDate =>
+  closingDateFor(invoiceMonth, ruleFor(card, invoiceMonth).closingDay);
+
+export const dueDateOf = (card: CardRules, invoiceMonth: YearMonth): IsoDate => {
+  const r = ruleFor(card, invoiceMonth);
+  return dueDateFor(invoiceMonth, r.closingDay, r.dueDay);
+};
+
+/** `invoiceMonthFor` usando a regra do cartão vigente no mês da compra. */
+export function invoiceMonthForCard(purchaseDate: IsoDate, card: CardRules, installmentIndex = 0): YearMonth {
+  return invoiceMonthFor(purchaseDate, ruleFor(card, monthOf(purchaseDate)).closingDay, installmentIndex);
+}
+
+/**
+ * Cartão com novo fechamento/vencimento, valendo do próximo ciclo: a fatura aberta hoje só muda se o novo
+ * fechamento ainda não passou; senão (e para todas as já fechadas) vale a regra anterior.
+ */
+export function withNewCardRule(card: Card, closingDay: number, dueDay: number, today: IsoDate): Card {
+  if (closingDay === card.closingDay && dueDay === card.dueDay) return card;
+  const open = invoiceMonthForCard(today, card);
+  const from = today < closingDateFor(open, closingDay) ? open : addMonthsToMonth(open, 1);
+  // shortcut: o histórico não é podado, cresce 1 item por mudança de regra.
+  const history = card.rules ?? [{ fromInvoiceMonth: '0001-01', closingDay: card.closingDay, dueDay: card.dueDay }];
+  return {
+    ...card,
+    closingDay,
+    dueDay,
+    rules: [...history.filter((r) => r.fromInvoiceMonth < from), { fromInvoiceMonth: from, closingDay, dueDay }],
+  };
+}
 
 /**
  * Mês (de fechamento) da fatura em que cai uma compra.
@@ -45,12 +84,12 @@ export function isCreditTransaction(tx: Transaction): boolean {
 
 /** Mês da fatura em que uma transação de crédito cai: o gravado no lançamento ou, sem ele, o calculado. */
 export function invoiceMonthOfTransaction(tx: Transaction, card: CardRules): YearMonth {
-  return tx.invoiceMonth ?? invoiceMonthFor(tx.date, card.closingDay, (tx.installment?.n ?? 1) - 1);
+  return tx.invoiceMonth ?? invoiceMonthForCard(tx.date, card, (tx.installment?.n ?? 1) - 1);
 }
 
-/** Copia o lançamento gravando nele o mês da fatura pela regra ATUAL do cartão (usar ao criar ou mudar data/cartão). */
+/** Copia o lançamento gravando nele o mês da fatura pela regra vigente (usar ao criar ou mudar data/cartão). */
 export function withInvoiceMonth(tx: Transaction, card: CardRules): Transaction {
-  return { ...tx, invoiceMonth: invoiceMonthFor(tx.date, card.closingDay, (tx.installment?.n ?? 1) - 1) };
+  return { ...tx, invoiceMonth: invoiceMonthForCard(tx.date, card, (tx.installment?.n ?? 1) - 1) };
 }
 
 /** Transações (parcelas/compras) atribuídas à fatura `month` do cartão. */
@@ -99,9 +138,9 @@ export function invoiceStatus(
   total: Cents,
 ): InvoiceStatus {
   if (findInvoicePayment(card.id, month, payments)) return 'paid';
-  if (today < closingDateFor(month, card.closingDay)) return 'open';
+  if (today < closingDateOf(card, month)) return 'open';
   if (total <= 0) return 'empty';
-  if (today > dueDateFor(month, card.closingDay, card.dueDay)) return 'overdue';
+  if (today > dueDateOf(card, month)) return 'overdue';
   return 'closed';
 }
 
@@ -121,7 +160,7 @@ export function futureInstallments(
   transactions: readonly Transaction[],
   today: IsoDate,
 ): FutureInvoice[] {
-  const currentInvoice = invoiceMonthFor(today, card.closingDay);
+  const currentInvoice = invoiceMonthForCard(today, card);
   const byMonth = new Map<YearMonth, Transaction[]>();
   for (const tx of transactions) {
     if (!isCreditTransaction(tx) || tx.cardId !== card.id || (tx.installment?.total ?? 1) < 2) continue;
@@ -133,7 +172,7 @@ export function futureInstallments(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([invoiceMonth, txs]) => ({
       invoiceMonth,
-      dueDate: dueDateFor(invoiceMonth, card.closingDay, card.dueDay),
+      dueDate: dueDateOf(card, invoiceMonth),
       total: txs.reduce((sum, tx) => sum + tx.amount, 0),
       transactions: txs,
     }));
