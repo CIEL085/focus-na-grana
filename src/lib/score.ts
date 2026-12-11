@@ -3,10 +3,11 @@
  *
  * | Fator              | Máx. | Regra                                                                  |
  * | ------------------ | ---- | ---------------------------------------------------------------------- |
- * | Sobra do mês       | 30   | proporcional à sobra/renda, cheio a partir de 20%; 0 se negativa       |
+ * | Saldo do mês       | 30   | proporcional a (receitas − despesas)/receitas, cheio a partir de 20%;  |
+ * |                    |      | 0 se negativo ou se a sobra prevista (carteira − a pagar) é negativa   |
  * | Uso dos cartões    | 20   | cheio até 30% do limite total, zera em 90%                             |
  * | Reserva            | 25   | proporcional aos meses de despesas cobertos, cheio a partir de 6       |
- * | Contas atrasadas   | 15   | nenhuma = 15, uma = 7, duas ou mais = 0                                |
+ * | Contas e faturas   | 15   | contas atrasadas + faturas vencidas: nenhuma = 15, uma = 7, 2+ = 0     |
  * | Metas no ritmo     | 10   | proporcional às metas ativas no ritmo, adiantadas ou concluídas; 5 sem metas |
  */
 import type { Cents } from '@/types/entities';
@@ -23,7 +24,12 @@ export interface ScoreInput {
   cardsLimit: Cents;
   /** Meses de despesas cobertos pela reserva de emergência (`null` sem despesa de referência). */
   reserveMonths: number | null;
+  /** Contas atrasadas (lançamentos fora do crédito), como no resumo do mês e na tela de Fixas. */
   overdueCount: number;
+  /** Faturas de cartão vencidas e não pagas. */
+  overdueInvoices: number;
+  /** Sobra prevista do mês (carteira − a pagar); `null` quando não há (mês passado). */
+  monthLeftover: Cents | null;
   /** Ritmo de cada meta ativa (sem as pausadas/arquivadas). */
   goalPaces: readonly GoalPace[];
 }
@@ -52,8 +58,11 @@ const clamp01 = (n: number) => Math.min(Math.max(n, 0), 1);
 const percent = (ratio: number) => Math.round(ratio * 100);
 const months = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-function leftoverFactor({ monthIncome, monthBalance }: ScoreInput): ScoreFactor {
-  const base = { id: 'leftover', label: 'Sobra do mês', max: 30 } as const;
+function leftoverFactor({ monthIncome, monthBalance, monthLeftover }: ScoreInput): ScoreFactor {
+  const base = { id: 'leftover', label: 'Saldo do mês', max: 30 } as const;
+  if (monthLeftover !== null && monthLeftover < 0) {
+    return { ...base, points: 0, message: 'A carteira não cobre as contas do mês.' };
+  }
   if (monthBalance < 0) {
     return { ...base, points: 0, message: `As despesas passaram as receitas em ${formatBRL(-monthBalance)}.` };
   }
@@ -62,7 +71,7 @@ function leftoverFactor({ monthIncome, monthBalance }: ScoreInput): ScoreFactor 
   return {
     ...base,
     points: Math.round(30 * clamp01(ratio / 0.2)),
-    message: `Sobram ${percent(ratio)}% das receitas do mês.`,
+    message: `O saldo do mês é ${percent(ratio)}% das receitas.`,
   };
 }
 
@@ -88,11 +97,18 @@ function reserveFactor({ reserveMonths }: ScoreInput): ScoreFactor {
   };
 }
 
-function overdueFactor({ overdueCount }: ScoreInput): ScoreFactor {
-  const base = { id: 'overdue', label: 'Contas em dia', max: 15 } as const;
-  if (overdueCount <= 0) return { ...base, points: 15, message: 'Nenhuma conta atrasada.' };
-  if (overdueCount === 1) return { ...base, points: 7, message: 'Uma conta atrasada.' };
-  return { ...base, points: 0, message: `${overdueCount} contas atrasadas.` };
+function overdueFactor({ overdueCount, overdueInvoices }: ScoreInput): ScoreFactor {
+  const base = { id: 'overdue', label: 'Contas e faturas em dia', max: 15 } as const;
+  const total = overdueCount + overdueInvoices;
+  if (total <= 0) return { ...base, points: 15, message: 'Nenhuma conta atrasada.' };
+  if (total === 1) {
+    return { ...base, points: 7, message: overdueCount === 1 ? 'Uma conta atrasada.' : 'Uma fatura vencida.' };
+  }
+  const parts = [
+    overdueCount > 0 && `${overdueCount} ${overdueCount === 1 ? 'conta atrasada' : 'contas atrasadas'}`,
+    overdueInvoices > 0 && `${overdueInvoices} ${overdueInvoices === 1 ? 'fatura vencida' : 'faturas vencidas'}`,
+  ].filter(Boolean);
+  return { ...base, points: 0, message: `${parts.join(' e ')}.` };
 }
 
 function goalsFactor({ goalPaces }: ScoreInput): ScoreFactor {

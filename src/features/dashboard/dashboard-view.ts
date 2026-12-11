@@ -98,7 +98,7 @@ export function priorityGoals(goals: readonly GoalProgress[], count = 3): GoalPr
 }
 
 export function scoreInputFrom(d: {
-  overview: Pick<MonthOverview, 'income' | 'balance'>;
+  overview: Pick<MonthOverview, 'income' | 'balance' | 'leftover'>;
   cards: readonly CardUsage[];
   cashFlow: readonly Pick<CashFlowPoint, 'expenses' | 'month' | 'balance'>[];
   investments: readonly Investment[];
@@ -111,7 +111,10 @@ export function scoreInputFrom(d: {
     cardsUsed: d.cards.reduce((s, c) => s + Math.max(c.used, 0), 0),
     cardsLimit: d.cards.reduce((s, c) => s + c.card.limit, 0),
     reserveMonths: reserveMonthsFrom(d.cashFlow, d.investments),
-    overdueCount: d.bills.filter((b) => b.status === 'overdue').length,
+    // Contas atrasadas como no resumo do mês e em Fixas (fora do crédito); fatura vencida conta à parte.
+    overdueCount: d.bills.filter((b) => b.status === 'overdue' && b.kind === 'bill').length,
+    overdueInvoices: d.bills.filter((b) => b.status === 'overdue' && b.kind === 'invoice').length,
+    monthLeftover: d.overview.leftover,
     goalPaces: d.goals.filter((g) => g.goal.status === 'active').map((g) => g.pace),
   };
 }

@@ -139,7 +139,7 @@ describe('dashboard-view', () => {
     ];
     expect(
       scoreInputFrom({
-        overview: { income: { received: 0, expected: 0, total: 900 }, balance: 100 },
+        overview: { income: { received: 0, expected: 0, total: 900 }, balance: 100, leftover: -5 },
         cards: usage,
         cashFlow: [
           { month: '2026-09', expenses: 300, balance: 0 },
@@ -160,7 +160,11 @@ describe('dashboard-view', () => {
           },
         ],
         goals: [goal('a', 'active'), goal('b', 'done')],
-        bills: [{ ...bill('x', 'bill'), status: 'overdue' }, bill('y', 'bill')],
+        bills: [
+          { ...bill('x', 'bill'), status: 'overdue' },
+          bill('y', 'bill'),
+          { ...bill('z', 'invoice'), status: 'overdue' },
+        ],
       }),
     ).toEqual({
       monthIncome: 900,
@@ -169,6 +173,8 @@ describe('dashboard-view', () => {
       cardsLimit: 2_000,
       reserveMonths: 3,
       overdueCount: 1,
+      overdueInvoices: 1,
+      monthLeftover: -5,
       goalPaces: ['behind'],
     });
   });
