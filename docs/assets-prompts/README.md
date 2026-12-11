@@ -17,24 +17,39 @@ usado, a data e o destino. Se uma imagem for refeita, o prompt novo entra como n
 
 ## Arquivos
 
-| Prompt                                         | Saída                                        |
-| ---------------------------------------------- | -------------------------------------------- |
-| [mascot-idle.md](mascot-idle.md)               | `src/assets/mascot/fox-idle.png`             |
-| [mascot-wave.md](mascot-wave.md)               | `src/assets/mascot/fox-wave.png`             |
-| [mascot-happy.md](mascot-happy.md)             | `src/assets/mascot/fox-happy.png`            |
-| [mascot-celebrate.md](mascot-celebrate.md)     | `src/assets/mascot/fox-celebrate.png`        |
-| [mascot-proud.md](mascot-proud.md)             | `src/assets/mascot/fox-proud.png`            |
-| [mascot-thinking.md](mascot-thinking.md)       | `src/assets/mascot/fox-thinking.png`         |
-| [mascot-pointing.md](mascot-pointing.md)       | `src/assets/mascot/fox-pointing.png`         |
-| [mascot-worried.md](mascot-worried.md)         | `src/assets/mascot/fox-worried.png`          |
-| [mascot-alert.md](mascot-alert.md)             | `src/assets/mascot/fox-alert.png`            |
-| [mascot-sad.md](mascot-sad.md)                 | `src/assets/mascot/fox-sad.png`              |
-| [mascot-sleeping.md](mascot-sleeping.md)       | `src/assets/mascot/fox-sleeping.png`         |
-| [mascot-counting.md](mascot-counting.md)       | `src/assets/mascot/fox-counting.png`         |
-| [mascot-investing.md](mascot-investing.md)     | `src/assets/mascot/fox-investing.png`        |
-| [mascot-searching.md](mascot-searching.md)     | `src/assets/mascot/fox-searching.png`        |
-| [mascot-avatar.md](mascot-avatar.md)           | `src/assets/mascot/fox-avatar.png`           |
-| [card-laranja-focus.md](card-laranja-focus.md) | `src/assets/cards/texture-laranja-focus.png` |
+| Prompt                                               | Saída                                          |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| [mascot-idle.md](mascot-idle.md)                     | `src/assets/mascot/fox-idle.png`               |
+| [mascot-wave.md](mascot-wave.md)                     | `src/assets/mascot/fox-wave.png`               |
+| [mascot-happy.md](mascot-happy.md)                   | `src/assets/mascot/fox-happy.png`              |
+| [mascot-celebrate.md](mascot-celebrate.md)           | `src/assets/mascot/fox-celebrate.png`          |
+| [mascot-proud.md](mascot-proud.md)                   | `src/assets/mascot/fox-proud.png`              |
+| [mascot-thinking.md](mascot-thinking.md)             | `src/assets/mascot/fox-thinking.png`           |
+| [mascot-pointing.md](mascot-pointing.md)             | `src/assets/mascot/fox-pointing.png`           |
+| [mascot-worried.md](mascot-worried.md)               | `src/assets/mascot/fox-worried.png`            |
+| [mascot-alert.md](mascot-alert.md)                   | `src/assets/mascot/fox-alert.png`              |
+| [mascot-sad.md](mascot-sad.md)                       | `src/assets/mascot/fox-sad.png`                |
+| [mascot-sleeping.md](mascot-sleeping.md)             | `src/assets/mascot/fox-sleeping.png`           |
+| [mascot-counting.md](mascot-counting.md)             | `src/assets/mascot/fox-counting.png`           |
+| [mascot-investing.md](mascot-investing.md)           | `src/assets/mascot/fox-investing.png`          |
+| [mascot-searching.md](mascot-searching.md)           | `src/assets/mascot/fox-searching.png`          |
+| [mascot-avatar.md](mascot-avatar.md)                 | `src/assets/mascot/fox-avatar.png`             |
+| [card-laranja-focus.md](card-laranja-focus.md)       | `src/assets/cards/texture-laranja-focus.png`   |
+| [card-black.md](card-black.md)                       | `src/assets/cards/texture-black.png`           |
+| [card-brushed-metal.md](card-brushed-metal.md)       | `src/assets/cards/texture-brushed-metal.png`   |
+| [card-carbon.md](card-carbon.md)                     | `src/assets/cards/texture-carbon.png`          |
+| [card-holographic.md](card-holographic.md)           | `src/assets/cards/texture-holographic.png`     |
+| [card-gradient-ocean.md](card-gradient-ocean.md)     | `src/assets/cards/texture-gradient-ocean.png`  |
+| [card-gradient-sunset.md](card-gradient-sunset.md)   | `src/assets/cards/texture-gradient-sunset.png` |
+| [card-gradient-forest.md](card-gradient-forest.md)   | `src/assets/cards/texture-gradient-forest.png` |
+| [card-gradient-violet.md](card-gradient-violet.md)   | `src/assets/cards/texture-gradient-violet.png` |
+| [goal-cover-reserve.md](goal-cover-reserve.md)       | `src/assets/goals/cover-reserve.png`           |
+| [goal-cover-trip.md](goal-cover-trip.md)             | `src/assets/goals/cover-trip.png`              |
+| [goal-cover-purchase.md](goal-cover-purchase.md)     | `src/assets/goals/cover-purchase.png`          |
+| [goal-cover-payoff.md](goal-cover-payoff.md)         | `src/assets/goals/cover-payoff.png`            |
+| [goal-cover-investment.md](goal-cover-investment.md) | `src/assets/goals/cover-investment.png`        |
+| [goal-cover-custom.md](goal-cover-custom.md)         | `src/assets/goals/cover-custom.png`            |
+| [welcome.md](welcome.md)                             | `src/assets/illustrations/welcome.png`         |
 
 ## Pós-processamento
 
