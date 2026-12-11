@@ -113,6 +113,27 @@ function cleanForMode(state: AppData, goal: Goal): Goal {
   return next;
 }
 
+const isLinked = (goal: Goal): boolean => goal.fundingMode === 'linkedInvestments' || goal.fundingMode === 'linkedDebt';
+
+/** A meta passou a ser vinculada ou trocou o vínculo (aí o ponto de partida do status precisa ser refeito). */
+function linkChanged(before: Goal, after: Goal): boolean {
+  if (!isLinked(after)) return false;
+  const ids = (g: Goal) => [...(g.linkedInvestmentIds ?? [])].sort().join(',');
+  return (
+    before.fundingMode !== after.fundingMode || ids(before) !== ids(after) || before.linkedDebtId !== after.linkedDebtId
+  );
+}
+
+/**
+ * Meta vinculada já nasce com progresso (valor dos investimentos, parcelas pagas): esse valor vira o
+ * `initialAmount`, o ponto de partida da reta do status. Sem isso ela aparece "adiantada" sem um real novo.
+ */
+function withLinkBaseline(state: AppData, goal: Goal): Goal {
+  if (!isLinked(goal)) return goal;
+  const ctx = { contributions: state.goalContributions, investments: state.investments, debts: state.debts };
+  return { ...goal, initialAmount: goalCurrentAmount(goal, ctx) };
+}
+
 export function createGoalsService(): GoalsService {
   const setStatus = (
     id: string,
@@ -177,8 +198,9 @@ export function createGoalsService(): GoalsService {
           priority: data.priority ?? Math.max(0, ...state.goals.map((g) => g.priority)) + 1,
           status: data.status ?? 'active',
         };
-        assertLinks(state, draft);
-        const goal = cleanForMode(state, draft);
+        const clean = cleanForMode(state, draft);
+        assertLinks(state, clean);
+        const goal = withLinkBaseline(state, clean);
         const next: AppData = { ...state, goals: [...state.goals, goal] };
         writeState(next);
         return effectiveGoal(next, goal);
@@ -188,10 +210,13 @@ export function createGoalsService(): GoalsService {
       run(() => {
         const data = parseInput(goalUpdateSchema, patch);
         const state = readState();
-        const merged = applyPatch(findById(state.goals, id, 'Meta'), data);
+        const saved = findById(state.goals, id, 'Meta');
+        const merged = applyPatch(saved, data);
         parseInput(goalInputSchema, asInput(merged));
-        assertLinks(state, merged);
-        const goal = cleanForMode(state, { ...merged, milestones: normalizeMilestones(merged.milestones) });
+        // Limpa antes de validar: vínculo que sobrou de outro modo não deve travar a edição.
+        const clean = cleanForMode(state, { ...merged, milestones: normalizeMilestones(merged.milestones) });
+        assertLinks(state, clean);
+        const goal = linkChanged(saved, clean) ? withLinkBaseline(state, clean) : clean;
         // Se o alvo subiu depois de concluída, ela volta a ficar ativa.
         const view = progressOf({ ...state, goals: replaceById(state.goals, goal) }, goal);
         const status = goal.status === 'done' && view.current < view.target ? 'active' : goal.status;
@@ -297,7 +322,8 @@ export function createGoalsService(): GoalsService {
         const draft: Goal = {
           ...goal,
           id: newId(),
-          name: `${goal.name} (cópia)`,
+          // O nome tem no máximo 60 caracteres: corta o original para o sufixo caber.
+          name: `${goal.name.slice(0, 52).trimEnd()} (cópia)`,
           initialAmount: 0,
           createdAt: now,
           deadline,

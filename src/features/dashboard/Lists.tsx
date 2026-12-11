@@ -6,7 +6,7 @@ import { FOX_POSE_ALT, FOX_POSES } from '@/components/mascot/fox-poses';
 import { Mascot } from '@/components/mascot/Mascot';
 import { Badge, Button, cn, EmptyState, ProgressRing, Stagger, StaggerItem } from '@/components/ui';
 import { LimitUsage } from '@/features/cards/card-bits';
-import { formatDate } from '@/lib/dates';
+import { formatDate, todayISO } from '@/lib/dates';
 import type { GoalPace } from '@/lib/goals';
 import { formatBRL } from '@/lib/money';
 import type { UpcomingBill } from '@/lib/projection';
@@ -140,7 +140,8 @@ export function PriorityGoalsList({ goals }: { goals: GoalProgress[] }) {
   return (
     <Stagger className="grid gap-3 sm:grid-cols-3">
       {goals.map((g) => {
-        const pct = Math.round(g.progress * 100);
+        // floor: 99,5% não pode aparecer como 100% numa meta que ainda não fechou.
+        const pct = Math.floor(g.progress * 100);
         const remaining = Math.max(0, g.target - g.current);
         const pace = PACE[g.pace];
         return (
@@ -161,11 +162,13 @@ export function PriorityGoalsList({ goals }: { goals: GoalProgress[] }) {
               <Badge tone={pace.tone}>{pace.label}</Badge>
               <p className="text-muted text-xs">
                 Faltam <span className="text-primary tabular font-medium">{formatBRL(remaining)}</span>
-                {g.monthlyNeeded > 0 ? (
+                {g.goal.deadline < todayISO() ? ` · prazo passou em ${formatDate(g.goal.deadline)}` : null}
+                {g.goal.deadline >= todayISO() && g.monthlyNeeded > 0 ? (
                   <>
                     {' '}
-                    · guarde <span className="text-primary tabular font-medium">{formatBRL(g.monthlyNeeded)}</span> por
-                    mês
+                    · {g.goal.fundingMode === 'linkedDebt' ? 'pague' : 'guarde'}{' '}
+                    <span className="text-primary tabular font-medium">{formatBRL(g.monthlyNeeded)}</span> por mês
+                    {g.goal.fundingMode === 'linkedDebt' ? ' (a parcela)' : ''}
                   </>
                 ) : null}
               </p>

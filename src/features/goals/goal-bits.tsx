@@ -21,24 +21,18 @@ export function GoalStatusBadge({ progress }: { progress: Pick<GoalProgress, 'go
 }
 
 /** Menu de ações da meta: editar, pausar/retomar, duplicar, arquivar/reativar. */
-export function GoalActionsMenu({
-  goal,
-  onEdit,
-  onDuplicated,
-}: {
-  goal: Goal;
-  onEdit: () => void;
-  onDuplicated?: (copy: Goal) => void;
-}) {
+export function GoalActionsMenu({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
   const pause = usePauseGoal();
   const resume = useResumeGoal();
   const archive = useArchiveGoal();
   const duplicate = useDuplicateGoal();
 
-  const run = async (action: () => Promise<unknown>, title: string, description?: string) => {
+  /** `description` pode depender do resultado (a cópia tem o nome encurtado pelo serviço). */
+  const run = async <T,>(action: () => Promise<T>, title: string, description?: string | ((result: T) => string)) => {
     try {
-      await action();
-      toast({ tone: 'success', title, ...(description !== undefined && { description }) });
+      const result = await action();
+      const text = typeof description === 'function' ? description(result) : description;
+      toast({ tone: 'success', title, ...(text !== undefined && { description: text }) });
     } catch (error) {
       toast({ tone: 'danger', title: 'Não deu certo', description: messageOf(error) });
     }
@@ -70,12 +64,9 @@ export function GoalActionsMenu({
         <DropdownMenuItem
           onSelect={() =>
             void run(
-              async () => {
-                const copy = await duplicate.mutateAsync(goal.id);
-                onDuplicated?.(copy);
-              },
+              () => duplicate.mutateAsync(goal.id),
               'Meta duplicada',
-              `${goal.name} (cópia) entrou no fim da lista.`,
+              (copy) => `${copy.name} entrou no fim da lista.`,
             )
           }
         >

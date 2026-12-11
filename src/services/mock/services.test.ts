@@ -654,3 +654,93 @@ describe('Etapa 4: desvincular tag e exportar dados', () => {
     expect((await svc.data.exportAll()).categories.length).toBeGreaterThan(0);
   });
 });
+
+describe('correções: investimentos, categorias, metas e projeção', () => {
+  const investment = {
+    name: 'CDB teste',
+    type: 'cdb',
+    institution: 'Banco Teste',
+    investedAmount: 100_000,
+    currentAmount: 100_000,
+    date: '2026-12-01',
+    maturity: '2027-05-10',
+    liquidity: 'at_maturity',
+  } as const;
+
+  it('editar com vencimento null apaga o vencimento', async () => {
+    const created = await svc.investments.create(investment);
+    const result = await svc.investments.update(created.id, { maturity: null });
+    expect('maturity' in result).toBe(false);
+    expect('maturity' in (await svc.investments.get(created.id))).toBe(false);
+  });
+
+  it('vencimento antes da data da aplicação é recusado no create e no update', async () => {
+    await expect(svc.investments.create({ ...investment, maturity: '2026-01-01' })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    const created = await svc.investments.create(investment);
+    await expect(svc.investments.update(created.id, { date: '2030-01-01' })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('não troca o tipo de uma categoria que já tem lançamentos', async () => {
+    await expect(svc.categories.update(CAT.alimentacao, { kind: 'income' })).rejects.toBeInstanceOf(ConflictError);
+    expect((await svc.categories.update(CAT.alimentacao, { name: 'Comida' })).name).toBe('Comida');
+  });
+
+  it('cenário inválido da projeção é recusado', async () => {
+    await expect(
+      svc.reports.projection(12, { cortePorCategoria: { [CAT.alimentacao]: Number.NaN } }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(svc.reports.projection(12, { rendaExtraMensal: 10.5 })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('meta que deixa de ser vinculada não valida o vínculo antigo', async () => {
+    const goal = await svc.goals.create({
+      name: 'Quitar estudos',
+      targetAmount: 0,
+      deadline: '2029-01-20',
+      kind: 'payoff',
+      icon: 'Banknote',
+      color: '#123456',
+      fundingMode: 'linkedDebt',
+      linkedDebtId: DEBT.student,
+    });
+    await svc.goals.archive(goal.id);
+    await svc.debts.update(DEBT.student, { type: 'recurring' });
+    const saved = await svc.goals.update(goal.id, { fundingMode: 'manual', targetAmount: 100_000 });
+    expect('linkedDebtId' in saved).toBe(false);
+  });
+
+  it('duplicar meta com nome longo mantém o limite de 60 caracteres', async () => {
+    await svc.goals.update(GOAL.trip, { name: 'x'.repeat(60) });
+    const copy = await svc.goals.duplicate(GOAL.trip);
+    expect(copy.name.length).toBeLessThanOrEqual(60);
+    expect(copy.name.endsWith(' (cópia)')).toBe(true);
+    await expect(svc.goals.update(copy.id, { description: 'a' })).resolves.toBeDefined();
+  });
+
+  it('meta vinculada guarda o valor do vínculo na criação como ponto de partida', async () => {
+    const reserve = await svc.investments.get(INV.reserve);
+    const goal = await svc.goals.create({
+      name: 'Reserva nova',
+      targetAmount: reserve.currentAmount * 2,
+      deadline: '2028-12-10',
+      kind: 'reserve',
+      icon: 'ShieldCheck',
+      color: '#123456',
+      fundingMode: 'linkedInvestments',
+      linkedInvestmentIds: [INV.reserve],
+    });
+    expect(goal.initialAmount).toBe(reserve.currentAmount);
+    expect((await svc.goals.get(goal.id)).pace).toBe('onTrack');
+    // Editar só o nome (o formulário manda initialAmount undefined) não mexe no ponto de partida.
+    const renamed = await svc.goals.update(goal.id, { name: 'Reserva', initialAmount: undefined });
+    expect(renamed.initialAmount).toBe(reserve.currentAmount);
+  });
+
+  it('seed: reserva e carro não aparecem adiantados sem dinheiro novo', async () => {
+    const goals = await svc.goals.listWithProgress();
+    expect(goals.find((g) => g.goal.id === GOAL.reserve)?.pace).not.toBe('ahead');
+    expect(goals.find((g) => g.goal.id === GOAL.carPayoff)?.pace).toBe('onTrack');
+  });
+});

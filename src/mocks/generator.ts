@@ -875,6 +875,13 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
   const carEnd = carSpec
     ? dateInMonth(addMonthsToMonth(currentMonth, carSpec.startOffset + carSpec.total - 1), carSpec.dueDay)
     : dateInMonth(addMonthsToMonth(currentMonth, 14), 10);
+  // Meta vinculada parte do valor do vínculo na criação: as parcelas do carro que venceram antes dela.
+  const carCreatedAt = dateInMonth(addMonthsToMonth(currentMonth, -12), 1);
+  const carPaidBefore = carSpec
+    ? Array.from({ length: carSpec.total }, (_, k) =>
+        dateInMonth(addMonthsToMonth(currentMonth, carSpec.startOffset + k), carSpec.dueDay),
+      ).filter((due) => due < carCreatedAt).length * carSpec.amount
+    : 0;
 
   const goals: Goal[] = [
     {
@@ -914,7 +921,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       id: GOAL.reserve,
       name: 'Reserva de 6 meses',
       targetAmount: 3_600_000,
-      initialAmount: 0,
+      initialAmount: 1_800_000, // o que já estava aplicado na reserva quando a meta foi criada
       deadline: dateInMonth(addMonthsToMonth(currentMonth, 16), 28),
       createdAt: dateInMonth(addMonthsToMonth(currentMonth, -8), 1),
       kind: 'reserve',
@@ -931,9 +938,9 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       id: GOAL.carPayoff,
       name: 'Quitar o financiamento do carro',
       targetAmount: carDebt?.totalAmount ?? 0,
-      initialAmount: 0,
+      initialAmount: carPaidBefore,
       deadline: carEnd,
-      createdAt: dateInMonth(addMonthsToMonth(currentMonth, -12), 1),
+      createdAt: carCreatedAt,
       kind: 'payoff',
       icon: 'Car',
       color: '#EF4444',

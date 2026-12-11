@@ -156,13 +156,15 @@ describe('goalStatus', () => {
   });
 
   it('no ritmo perto do esperado', () => {
-    // esperado ~ 50,1% = 60.100; 60.000 está dentro da faixa
-    expect(goalStatus(baseGoal, 60_000, 120_000, today)).toBe('onTrack');
+    // esperado = 20.000 (já guardado na criação) + 183/365 de 100.000 ≈ 70.137; 70.000 está dentro da faixa
+    expect(goalStatus(baseGoal, 70_000, 120_000, today)).toBe('onTrack');
+    // sem contar o valor inicial, 60.000 parecia no ritmo; com ele, está atrás
+    expect(goalStatus(baseGoal, 60_000, 120_000, today)).toBe('behind');
   });
 
   it('as bordas de 95% e 105% contam como no ritmo', () => {
     // criada dia 0, prazo dia 100, hoje dia 50, alvo 100.000: esperado 50.000
-    const goal = { createdAt: '2026-01-01', deadline: '2026-04-11' }; // 100 dias
+    const goal = { createdAt: '2026-01-01', deadline: '2026-04-11', initialAmount: 0 }; // 100 dias
     expect(goalStatus(goal, 47_500, 100_000, '2026-02-20')).toBe('onTrack'); // 95%
     expect(goalStatus(goal, 47_499, 100_000, '2026-02-20')).toBe('behind');
     expect(goalStatus(goal, 52_500, 100_000, '2026-02-20')).toBe('onTrack'); // 105%
@@ -170,30 +172,45 @@ describe('goalStatus', () => {
   });
 
   it('prazo no mês atual e longe do alvo está atrasada', () => {
-    const goal = { createdAt: '2026-06-01', deadline: '2026-12-31' };
+    const goal = { createdAt: '2026-06-01', deadline: '2026-12-31', initialAmount: 0 };
     expect(goalStatus(goal, 10_000, 100_000, '2026-12-10')).toBe('behind');
   });
 
   it('depois do prazo, sem cumprir, está atrasada', () => {
-    const goal = { createdAt: '2026-01-01', deadline: '2026-06-01' };
+    const goal = { createdAt: '2026-01-01', deadline: '2026-06-01', initialAmount: 0 };
     expect(goalStatus(goal, 90_000, 100_000, '2026-12-10')).toBe('behind');
   });
 
   it('antes da criação ou no dia da criação não quebra', () => {
-    expect(goalStatus(baseGoal, 0, 120_000, '2026-06-30')).toBe('onTrack');
-    expect(goalStatus(baseGoal, 0, 120_000, '2026-05-01')).toBe('onTrack');
+    // no dia da criação o atual é o valor inicial
+    expect(goalStatus(baseGoal, 20_000, 120_000, '2026-06-30')).toBe('onTrack');
+    expect(goalStatus(baseGoal, 20_000, 120_000, '2026-05-01')).toBe('onTrack');
   });
 
   it('meta vinculada a dívida: progresso = parcelas pagas', () => {
-    const goal = { createdAt: '2025-12-10', deadline: '2029-12-10' }; // 4 anos; hoje ~ 1 ano
+    const goal = { createdAt: '2025-12-10', deadline: '2029-12-10', initialAmount: 0 }; // 4 anos; hoje ~ 1 ano
     // pagou 30 de 48 (62%) com ~25% do tempo -> adiantada
     expect(goalStatus(goal, 30 * 90_000, 48 * 90_000, '2026-12-10')).toBe('ahead');
     // pagou 10 de 48 (21%) com ~25% do tempo -> no ritmo ou atrasada (21/25 = 83% < 95%)
     expect(goalStatus(goal, 10 * 90_000, 48 * 90_000, '2026-12-10')).toBe('behind');
   });
 
+  it('meta vinculada parte do valor do vínculo na criação', () => {
+    // Reserva do seed: R$ 18.000 já aplicados na criação, alvo R$ 36.000, 254 de 758 dias.
+    const reserve = { createdAt: '2026-04-01', deadline: '2028-04-28', initialAmount: 1_800_000 };
+    expect(goalStatus(reserve, 1_924_050, 3_600_000, '2026-12-11')).toBe('behind');
+    // Carro: 22 parcelas pagas antes da criação, 35 agora, tudo em dia.
+    const car = { createdAt: '2025-12-01', deadline: '2028-01-10', initialAmount: 22 * 89_000 };
+    expect(goalStatus(car, 35 * 89_000, 48 * 89_000, '2026-12-11')).toBe('onTrack');
+  });
+
+  it('meta vinculada criada hoje está no ritmo, não adiantada', () => {
+    const goal = { createdAt: '2026-12-11', deadline: '2028-12-11', initialAmount: 1_924_050 };
+    expect(goalStatus(goal, 1_924_050, 3_600_000, '2026-12-11')).toBe('onTrack');
+  });
+
   it('prazo igual à criação: já é para estar pronta', () => {
-    const goal = { createdAt: '2026-12-10', deadline: '2026-12-10' };
+    const goal = { createdAt: '2026-12-10', deadline: '2026-12-10', initialAmount: 0 };
     expect(goalStatus(goal, 50, 100, '2026-12-10')).toBe('behind');
   });
 });

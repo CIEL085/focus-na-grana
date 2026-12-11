@@ -286,8 +286,11 @@ export function projectBalance(
     if (goal.status !== 'active' || goal.fundingMode !== 'monthly' || !goal.monthlyContribution) continue;
     let missing = goal.targetAmount - goalCurrentAmount(goal, goalContext);
     const end = monthOf(goal.deadline);
+    // O aporte deste mês já registrado está no saldo das contas: não sai de novo.
+    const paidNow = data.goalContributions.some((c) => c.goalId === goal.id && monthOf(c.date) === startMonth);
     for (const m of months) {
       if (m > end || missing <= 0) break;
+      if (m === startMonth && paidNow) continue;
       const value = Math.min(goal.monthlyContribution, missing);
       add(expenses, m, value);
       missing -= value;

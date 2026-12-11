@@ -30,7 +30,7 @@ import {
 } from '@/components/ui';
 import { LoadError } from '@/features/cards/card-bits';
 import { Loadable, SectionCard } from '@/features/dashboard/bits';
-import { formatDate, monthLabel, parseIsoDate, todayISO, toIsoDate } from '@/lib/dates';
+import { addMonthsToMonth, formatDate, monthLabel, monthOf, parseIsoDate, todayISO, toIsoDate } from '@/lib/dates';
 import { formatBRL, formatBRLCompact } from '@/lib/money';
 import { useDebts, useGoalContributions, useGoalsProgress } from '@/services/queries';
 import type { GoalProgress } from '@/services/types';
@@ -51,6 +51,7 @@ import {
   GOAL_KIND_LABEL,
   monthTotals,
   nextMilestone,
+  paceCountsThisMonth,
   type SeriesPoint,
 } from './goals-view';
 
@@ -183,7 +184,8 @@ function GoalDetail({ progress: p }: { progress: GoalProgress }) {
 
 function Overview({ progress: p }: { progress: GoalProgress }) {
   const { goal } = p;
-  const pct = Math.round(p.progress * 100);
+  // floor: 99,5% não pode aparecer como 100% numa meta que ainda não fechou.
+  const pct = Math.floor(p.progress * 100);
   const remaining = Math.max(0, p.target - p.current);
   const muted = goal.status === 'paused' || goal.status === 'archived';
   return (
@@ -201,7 +203,7 @@ function Overview({ progress: p }: { progress: GoalProgress }) {
           <span className="flex flex-col items-center leading-tight">
             <CountUp
               value={pct}
-              format={(v) => `${Math.round(v)}%`}
+              format={(v) => `${Math.floor(v)}%`}
               className="font-display tabular text-3xl font-semibold"
             />
             <span className="text-muted text-xs">da meta</span>
@@ -231,10 +233,16 @@ function Overview({ progress: p }: { progress: GoalProgress }) {
               <dd className="tabular font-medium">{formatDate(goal.deadline)}</dd>
             </div>
           </dl>
-          {p.pace !== 'done' && goal.status === 'active' && p.monthlyNeeded > 0 ? (
+          {p.pace !== 'done' && goal.status === 'active' && goal.deadline < todayISO() ? (
             <p className="text-sm">
-              Para chegar no prazo, guarde <span className="tabular font-semibold">{formatBRL(p.monthlyNeeded)}</span>{' '}
-              por mês.
+              O prazo passou em {formatDate(goal.deadline)}: faltam{' '}
+              <span className="tabular font-semibold">{formatBRL(remaining)}</span>. Que tal escolher um novo prazo?
+            </p>
+          ) : p.pace !== 'done' && goal.status === 'active' && p.monthlyNeeded > 0 ? (
+            <p className="text-sm">
+              {goal.fundingMode === 'linkedDebt' ? 'Para quitar no prazo, pague' : 'Para chegar no prazo, guarde'}{' '}
+              <span className="tabular font-semibold">{formatBRL(p.monthlyNeeded)}</span> por mês
+              {goal.fundingMode === 'linkedDebt' ? ' (a parcela)' : ''}.
             </p>
           ) : null}
         </div>
@@ -286,8 +294,14 @@ function Forecast({ progress: p }: { progress: GoalProgress }) {
   const debts = useDebts();
   const today = todayISO();
   const debt = debts.data?.find((d) => d.id === goal.linkedDebtId);
-  const pace = currentMonthlyPace(goal, p.current, today, debt);
-  const estimate = estimateCompletion(p.current, p.target, pace, goal.deadline, today);
+  // Pausada ou arquivada não tem ritmo: a previsão some em vez de prometer um mês.
+  const stopped = goal.status === 'paused' || goal.status === 'archived';
+  const pace = stopped ? null : currentMonthlyPace(goal, p.current, today, debt);
+  // Aporte (mensal) ou parcela (dívida) que ainda cai neste mês conta no próprio mês, como na Projeção.
+  const fromMonth = paceCountsThisMonth(goal, p.lastContributionDate, today, debt)
+    ? addMonthsToMonth(monthOf(today), -1)
+    : monthOf(today);
+  const estimate = estimateCompletion(p.current, p.target, pace, goal.deadline, today, fromMonth);
   const pose =
     estimate.kind === 'done' ? 'celebrate' : estimate.kind === 'month' && estimate.onTime ? 'happy' : 'thinking';
   return (
@@ -299,11 +313,13 @@ function Forecast({ progress: p }: { progress: GoalProgress }) {
             <p className="font-display text-lg font-semibold first-letter:uppercase">{monthLabel(estimate.month)}</p>
           ) : null}
           <p className="text-sm leading-relaxed text-pretty">
-            {goal.status === 'paused'
-              ? 'Meta pausada: a projeção volta quando você retomar.'
+            {stopped
+              ? goal.status === 'archived'
+                ? 'Meta arquivada: reative para ver a projeção.'
+                : 'Meta pausada: a projeção volta quando você retomar.'
               : estimateText(estimate, goal.fundingMode)}
           </p>
-          {pace !== null && estimate.kind === 'month' && goal.status !== 'paused' ? (
+          {pace !== null && estimate.kind === 'month' ? (
             <p className="text-muted text-xs">
               Ritmo considerado: <span className="tabular">{formatBRL(pace)}</span> por mês
               {goal.fundingMode === 'manual' ? ' (média desde a criação)' : ''}.

@@ -118,10 +118,18 @@ export type GoalForecast =
   | { goalId: string; name: string; color: string; kind: 'done' }
   | { goalId: string; name: string; color: string; kind: 'debt' }
   /** `funded`: recebe algum aporte (previsto ou extra) e mesmo assim passa do horizonte. */
-  | { goalId: string; name: string; color: string; kind: 'never'; funded: boolean }
+  | {
+      goalId: string;
+      name: string;
+      color: string;
+      kind: 'never';
+      funded: boolean;
+      /** Meta mensal com aporte previsto, mas o prazo já passou (o aporte parou de contar). */
+      reason?: 'deadlinePassed';
+    }
   | { goalId: string; name: string; color: string; kind: 'reach'; month: YearMonth; onTime: boolean };
 
-type ForecastGoal = Pick<GoalProgress, 'current' | 'target'> & {
+type ForecastGoal = Pick<GoalProgress, 'current' | 'target' | 'lastContributionDate'> & {
   goal: Pick<
     GoalProgress['goal'],
     'id' | 'name' | 'color' | 'deadline' | 'priority' | 'status' | 'fundingMode' | 'monthlyContribution'
@@ -157,7 +165,14 @@ export function forecastGoals(
     for (const p of pending) {
       const { goal, target } = p.g;
       if (result.has(goal.id)) continue;
-      if (goal.fundingMode === 'monthly' && month <= monthOf(goal.deadline)) p.saved += goal.monthlyContribution ?? 0;
+      // O aporte deste mês já registrado está em `current`: não soma de novo.
+      const paidNow =
+        month === startMonth &&
+        p.g.lastContributionDate !== undefined &&
+        monthOf(p.g.lastContributionDate) === startMonth;
+      if (goal.fundingMode === 'monthly' && month <= monthOf(goal.deadline) && !paidNow) {
+        p.saved += goal.monthlyContribution ?? 0;
+      }
       const take = Math.min(pool, Math.max(0, target - p.saved));
       p.saved += take;
       pool -= take;
@@ -174,11 +189,9 @@ export function forecastGoals(
     }
   }
 
-  const funded = (g: ForecastGoal) =>
-    extraMonthly > 0 ||
-    (g.goal.fundingMode === 'monthly' &&
-      (g.goal.monthlyContribution ?? 0) > 0 &&
-      startMonth <= monthOf(g.goal.deadline));
+  const hasMonthly = (g: ForecastGoal) => g.goal.fundingMode === 'monthly' && (g.goal.monthlyContribution ?? 0) > 0;
+  const funded = (g: ForecastGoal) => extraMonthly > 0 || (hasMonthly(g) && startMonth <= monthOf(g.goal.deadline));
+  const deadlinePassed = (g: ForecastGoal) => hasMonthly(g) && startMonth > monthOf(g.goal.deadline);
   return active.map(
     (g) =>
       result.get(g.goal.id) ?? {
@@ -187,6 +200,7 @@ export function forecastGoals(
         color: g.goal.color,
         kind: 'never',
         funded: funded(g),
+        ...(deadlinePassed(g) && { reason: 'deadlinePassed' as const }),
       },
   );
 }
@@ -205,7 +219,9 @@ export function goalForecastText(
     case 'never':
       return simulated.funded
         ? `Neste ritmo, a meta ${simulated.name} leva mais de 20 anos. Um aporte maior encurta o caminho.`
-        : `A meta ${simulated.name} ainda não tem aporte mensal previsto. Teste um aporte no simulador para ver quando ela fecha.`;
+        : simulated.reason === 'deadlinePassed'
+          ? `O prazo da meta ${simulated.name} já passou, então o aporte mensal dela parou de contar. Ajuste o prazo em Metas ou teste um aporte extra.`
+          : `A meta ${simulated.name} ainda não tem aporte mensal previsto. Teste um aporte no simulador para ver quando ela fecha.`;
     case 'reach': {
       const when = monthLabel(simulated.month);
       const lead = withScenario ? 'Com esse cenário você bate' : 'No ritmo de hoje, você bate';

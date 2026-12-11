@@ -2,8 +2,9 @@
  * Cálculos das metas (docs/CONTRATOS.md):
  * - Ritmo: `guarde por mês = ceil((alvo − atual) / meses restantes)`,
  *   `meses restantes = max(1, meses de calendário entre o mês atual e o mês do prazo)`.
- * - Status: concluída se atual ≥ alvo; senão compara com o progresso linear esperado desde `createdAt`
- *   até `deadline`: atrasada se < 95% do esperado, adiantada se > 105%, senão no ritmo.
+ * - Status: concluída se atual ≥ alvo; senão compara com a reta que vai de `initialAmount` (em `createdAt`)
+ *   até o alvo (em `deadline`): atrasada se < 95% do esperado, adiantada se > 105%, senão no ritmo.
+ *   Nas metas vinculadas, `initialAmount` é o valor do vínculo no dia da criação (o serviço grava).
  * - Meta vinculada: `linkedInvestments` → atual = soma do `currentAmount` dos investimentos vinculados;
  *   `linkedDebt` → alvo = `installmentsTotal × installmentAmount`, atual = `installmentsPaid × installmentAmount`.
  * - `manual` e `monthly` → atual = `initialAmount` + soma dos aportes registrados (os automáticos do modo
@@ -72,7 +73,7 @@ export function monthlyNeeded(
 
 /** Status da meta: concluída / atrasada / adiantada / no ritmo. */
 export function goalStatus(
-  goal: Pick<Goal, 'createdAt' | 'deadline'>,
+  goal: Pick<Goal, 'createdAt' | 'deadline' | 'initialAmount'>,
   current: Cents,
   target: Cents,
   today: IsoDate = todayISO(),
@@ -88,9 +89,10 @@ export function goalStatus(
   }
   elapsed = Math.min(Math.max(elapsed, 0), total);
 
-  // progresso/esperado comparado só com inteiros: current/target < 0,95 × elapsed/total
+  // esperado = initial + (alvo − initial) × elapsed/total, comparado só com inteiros (tudo × total)
+  const initial = Math.min(goal.initialAmount, target);
   const lhs = current * 100 * total;
-  const expected = target * elapsed;
+  const expected = initial * total + (target - initial) * elapsed;
   if (lhs < 95 * expected) return 'behind';
   if (lhs > 105 * expected) return 'ahead';
   return 'onTrack';

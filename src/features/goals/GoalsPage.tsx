@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, CalendarClock, GripVertical, Plus } from 'lucide-react';
 import { Reorder, useDragControls } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { FOX_POSES } from '@/components/mascot/fox-poses';
@@ -17,7 +17,7 @@ import {
   toast,
 } from '@/components/ui';
 import { LoadError } from '@/features/cards/card-bits';
-import { formatDate } from '@/lib/dates';
+import { formatDate, todayISO } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import { useGoalsProgress, useReorderGoals } from '@/services/queries';
 import type { GoalProgress } from '@/services/types';
@@ -66,6 +66,8 @@ export function GoalsPage() {
   } else {
     const counts = filterCounts(goals.data);
     const visible = filterGoals(goals.data, filter);
+    // Número de prioridade igual em todos os filtros: a posição entre as não arquivadas.
+    const rank = new Map(filterGoals(goals.data, 'all').map((p, i) => [p.goal.id, i + 1]));
     body = (
       <>
         <div role="group" aria-label="Filtrar metas por status" className="flex flex-wrap gap-2">
@@ -101,6 +103,7 @@ export function GoalsPage() {
         ) : (
           <GoalList
             items={visible}
+            rank={rank}
             reorderable={filter === 'all'}
             onEdit={(goal) => {
               setForm(goal);
@@ -137,10 +140,12 @@ export function GoalsPage() {
 
 function GoalList({
   items,
+  rank,
   reorderable,
   onEdit,
 }: {
   items: GoalProgress[];
+  rank: ReadonlyMap<string, number>;
   reorderable: boolean;
   onEdit: (goal: Goal) => void;
 }) {
@@ -156,6 +161,10 @@ function GoalList({
     setSynced(serverKey);
     setOrder(serverIds);
   }
+  // O ref acompanha a ordem mostrada (inclusive a do servidor e o rollback de erro): o fim do arrasto envia ele.
+  useEffect(() => {
+    orderRef.current = order;
+  }, [order]);
 
   const byId = new Map(items.map((p) => [p.goal.id, p]));
   const ordered = order.flatMap((id) => byId.get(id) ?? []);
@@ -168,7 +177,7 @@ function GoalList({
     if (next.join() === serverKey) return;
     reorder.mutate(next, {
       onError: (error) => {
-        setOrder(serverIds);
+        update(serverIds);
         toast({ tone: 'danger', title: 'Não deu para salvar a nova ordem', description: messageOf(error) });
       },
     });
@@ -208,6 +217,7 @@ function GoalList({
             key={p.goal.id}
             progress={p}
             position={index + 1}
+            rank={rank.get(p.goal.id)}
             total={ordered.length}
             reorderable={reorderable}
             onMove={(delta) => {
@@ -229,6 +239,7 @@ function GoalList({
 function GoalRow({
   progress: p,
   position,
+  rank,
   total,
   reorderable,
   onMove,
@@ -237,6 +248,7 @@ function GoalRow({
 }: {
   progress: GoalProgress;
   position: number;
+  rank: number | undefined;
   total: number;
   reorderable: boolean;
   onMove: (delta: -1 | 1) => void;
@@ -245,9 +257,11 @@ function GoalRow({
 }) {
   const controls = useDragControls();
   const { goal } = p;
-  const pct = Math.round(p.progress * 100);
+  // floor: 99,5% não pode aparecer como 100% numa meta que ainda não fechou.
+  const pct = Math.floor(p.progress * 100);
   const remaining = Math.max(0, p.target - p.current);
   const active = goal.status === 'active' && p.pace !== 'done';
+  const deadlinePassed = goal.deadline < todayISO();
 
   return (
     <Reorder.Item
@@ -262,7 +276,7 @@ function GoalRow({
         <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h2 className="font-display truncate text-base font-semibold">
+              <h2 className="font-display line-clamp-2 text-base font-semibold">
                 <Link
                   to={`/metas/${goal.id}`}
                   className="hover:text-brand-text focus-visible:ring-brand-500 rounded-sm outline-none focus-visible:ring-2"
@@ -303,11 +317,13 @@ function GoalRow({
             ) : (
               <>
                 Faltam <span className="text-primary tabular font-medium">{formatBRL(remaining)}</span>
-                {active && p.monthlyNeeded > 0 ? (
+                {active && deadlinePassed ? ` · o prazo passou em ${formatDate(goal.deadline)}` : null}
+                {active && !deadlinePassed && p.monthlyNeeded > 0 ? (
                   <>
                     {' '}
-                    · guarde <span className="text-primary tabular font-medium">{formatBRL(p.monthlyNeeded)}</span> por
-                    mês para chegar no prazo
+                    · {goal.fundingMode === 'linkedDebt' ? 'pague' : 'guarde'}{' '}
+                    <span className="text-primary tabular font-medium">{formatBRL(p.monthlyNeeded)}</span> por mês
+                    {goal.fundingMode === 'linkedDebt' ? ' (a parcela)' : ' para chegar no prazo'}
                   </>
                 ) : null}
               </>
@@ -352,7 +368,7 @@ function GoalRow({
               </>
             ) : null}
             <span className={cn('text-muted text-xs', reorderable && 'ml-1')}>
-              {goal.status === 'archived' ? 'Arquivada' : `Prioridade ${reorderable ? position : goal.priority}`}
+              {goal.status === 'archived' ? 'Arquivada' : `Prioridade ${reorderable ? position : (rank ?? position)}`}
             </span>
             <div className="ml-auto flex items-center gap-1">
               <Button asChild size="sm" variant="ghost">

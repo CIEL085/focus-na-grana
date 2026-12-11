@@ -6,6 +6,7 @@ import {
   monthLabel,
   monthOf,
 } from '@/lib/dates';
+import { SUGGESTED_COLORS } from '@/features/customize/color';
 import type { GoalPace } from '@/lib/goals';
 import { formatBRL, parseBRL } from '@/lib/money';
 import { ServiceError } from '@/services/errors';
@@ -233,30 +234,57 @@ export type GoalEstimate =
 /** Mais de 50 anos no ritmo atual não é uma previsão útil. */
 const MAX_ESTIMATE_MONTHS = 600;
 
-/** Mês em que a meta fecha mantendo `pace` por mês, a partir do mês de hoje. */
+/**
+ * O ritmo já conta no mês atual? Meta mensal sem aporte registrado neste mês (como na Projeção) e meta de
+ * dívida cuja parcela do mês ainda vai vencer (mesmo dia de vencimento de `nextDueDate`). Nos demais casos
+ * o próximo passo cai no mês que vem.
+ */
+export function paceCountsThisMonth(
+  goal: Pick<Goal, 'fundingMode'>,
+  lastContributionDate: IsoDate | undefined,
+  today: IsoDate,
+  debt?: Pick<Debt, 'dueDay'>,
+): boolean {
+  const month = monthOf(today);
+  if (goal.fundingMode === 'monthly')
+    return lastContributionDate === undefined || monthOf(lastContributionDate) !== month;
+  if (goal.fundingMode === 'linkedDebt') return debt !== undefined && dateInMonth(month, debt.dueDay) >= today;
+  return false;
+}
+
+/**
+ * Mês em que a meta fecha mantendo `pace` por mês. `fromMonth` é o último mês já contado: por padrão o de hoje
+ * (o primeiro passo cai no mês que vem); use o mês anterior quando o passo deste mês ainda vai acontecer.
+ */
 export function estimateCompletion(
   current: Cents,
   target: Cents,
   pace: Cents | null,
   deadline: IsoDate,
   today: IsoDate,
+  fromMonth: YearMonth = monthOf(today),
 ): GoalEstimate {
   if (current >= target) return { kind: 'done' };
   if (pace === null || pace <= 0) return { kind: 'unknown' };
   const months = Math.ceil((target - current) / pace);
   if (months > MAX_ESTIMATE_MONTHS) return { kind: 'unknown' };
-  const month = addMonthsToMonth(monthOf(today), months);
+  const month = addMonthsToMonth(fromMonth, months);
   return { kind: 'month', month, months, onTime: month <= monthOf(deadline) };
 }
 
 export function estimateText(estimate: GoalEstimate, fundingMode: GoalFundingMode): string {
   switch (estimate.kind) {
     case 'done':
-      return 'Meta alcançada. Cada real a mais agora é bônus!';
+      // Só a vinculada a investimentos continua subindo; as outras não recebem mais aportes.
+      return fundingMode === 'linkedInvestments'
+        ? 'Meta alcançada. Cada real a mais agora é bônus!'
+        : 'Meta alcançada. Que tal levar o mesmo valor por mês para a próxima meta?';
     case 'unknown':
       return fundingMode === 'linkedInvestments'
         ? 'O progresso acompanha o valor dos investimentos vinculados. Atualize os valores em Investimentos para ver a meta andar.'
-        : 'Ainda não dá para prever: registre alguns aportes e eu calculo quando você chega lá.';
+        : fundingMode === 'linkedDebt'
+          ? 'O progresso acompanha as parcelas pagas da dívida vinculada.'
+          : 'Ainda não dá para prever: registre alguns aportes e eu calculo quando você chega lá.';
     case 'month': {
       const when = monthLabel(estimate.month);
       return estimate.onTime
@@ -312,7 +340,7 @@ export function emptyGoalForm(today: IsoDate): GoalFormValues {
     deadline: dateInMonth(addMonthsToMonth(monthOf(today), 12), Number(today.slice(8, 10))),
     description: '',
     icon: GOAL_KIND_ICON.custom,
-    color: '#FF5722',
+    color: SUGGESTED_COLORS[0],
     cover: '',
     fundingMode: 'manual',
     monthlyContribution: '',
@@ -325,11 +353,13 @@ export function emptyGoalForm(today: IsoDate): GoalFormValues {
 
 export function goalToFormValues(goal: Goal): GoalFormValues {
   const custom = !isDefaultMilestones(goal.milestones);
+  // Na vinculada, initialAmount é o ponto de partida do status (não é "já tenho guardado").
+  const linked = goal.fundingMode === 'linkedInvestments' || goal.fundingMode === 'linkedDebt';
   return {
     name: goal.name,
     kind: goal.kind,
     targetAmount: reaisText(goal.targetAmount),
-    initialAmount: goal.initialAmount > 0 ? reaisText(goal.initialAmount) : '',
+    initialAmount: goal.initialAmount > 0 && !linked ? reaisText(goal.initialAmount) : '',
     deadline: goal.deadline,
     description: goal.description,
     icon: goal.icon,
@@ -384,7 +414,8 @@ export function validateGoalForm(
     name: values.name,
     kind: values.kind,
     targetAmount: target ?? 0,
-    initialAmount: initial ?? 0,
+    // Vinculada: undefined para a edição não apagar o ponto de partida que o serviço grava.
+    initialAmount: linked ? undefined : (initial ?? 0),
     deadline: values.deadline,
     // Texto vazio (e não undefined) para a edição conseguir limpar: o patch ignora undefined.
     description: values.description.trim(),

@@ -7,23 +7,11 @@ import type { ListOptions } from '../types';
 import { queryKeys } from './keys';
 import { requireId } from './util';
 
-export function useGoals(options?: ListOptions) {
-  return useQuery({ queryKey: queryKeys.goals.list(options), queryFn: () => services.goals.list(options) });
-}
-
 /** Metas com valor atual, alvo, quanto guardar por mês, status e marcos, por prioridade. */
 export function useGoalsProgress(options?: ListOptions) {
   return useQuery({
     queryKey: queryKeys.goals.progress(options),
     queryFn: () => services.goals.listWithProgress(options),
-  });
-}
-
-export function useGoal(id: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.goals.detail(id ?? ''),
-    queryFn: () => services.goals.get(requireId(id)),
-    enabled: id !== undefined,
   });
 }
 
@@ -37,7 +25,12 @@ export function useGoalContributions(goalId: string | undefined) {
 
 function useInvalidateGoals() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.goals.all });
+  // As metas mensais entram na Projeção (aportes previstos): ela precisa recalcular junto.
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.goals.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all }),
+    ]);
 }
 
 export function useCreateGoal() {

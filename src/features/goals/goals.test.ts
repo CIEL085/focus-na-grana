@@ -18,6 +18,7 @@ import {
   monthTotals,
   moveId,
   nextMilestone,
+  paceCountsThisMonth,
   parseMilestones,
   validateGoalForm,
 } from './goals-view';
@@ -175,11 +176,45 @@ describe('projeção no ritmo atual', () => {
     expect(estimateCompletion(0, 100_000_000, 1, '2027-02-28', '2026-12-11')).toEqual({ kind: 'unknown' });
   });
 
+  it('data estimada: o aporte ou a parcela que ainda cai neste mês conta no próprio mês', () => {
+    // Empréstimo estudantil: 10 de 36 pagas, a de dezembro (dia 20) ainda vai vencer, a 36ª vence em 20/01/2029.
+    expect(estimateCompletion(10 * 41_250, 36 * 41_250, 41_250, '2029-01-20', '2026-12-11', '2026-11')).toEqual({
+      kind: 'month',
+      month: '2029-01',
+      months: 26,
+      onTime: true,
+    });
+    // Meta mensal sem aporte em dezembro: dez 800, jan 900, fev 1.000 (como na Projeção).
+    expect(estimateCompletion(70_000, 100_000, 10_000, '2027-06-30', '2026-12-11', '2026-11')).toMatchObject({
+      month: '2027-02',
+    });
+  });
+
+  it('o ritmo conta no mês atual só quando ainda falta o aporte ou a parcela dele', () => {
+    const monthly = goal({ fundingMode: 'monthly', monthlyContribution: 10_000 });
+    expect(paceCountsThisMonth(monthly, undefined, '2026-12-11')).toBe(true);
+    expect(paceCountsThisMonth(monthly, '2026-11-05', '2026-12-11')).toBe(true);
+    expect(paceCountsThisMonth(monthly, '2026-12-05', '2026-12-11')).toBe(false);
+    const debtGoal = goal({ fundingMode: 'linkedDebt' });
+    expect(paceCountsThisMonth(debtGoal, undefined, '2026-12-11', { dueDay: 20 })).toBe(true);
+    expect(paceCountsThisMonth(debtGoal, undefined, '2026-12-11', { dueDay: 10 })).toBe(false);
+    expect(paceCountsThisMonth(debtGoal, undefined, '2027-02-11', { dueDay: 31 })).toBe(true); // vence 28/02
+    expect(paceCountsThisMonth(debtGoal, undefined, '2026-12-11')).toBe(false); // dívida não carregada
+    expect(paceCountsThisMonth(goal(), undefined, '2026-12-11')).toBe(false); // manual: média
+  });
+
   it('frase da previsão', () => {
     const text = estimateText({ kind: 'month', month: '2027-03', months: 3, onTime: true }, 'manual');
     expect(text).toContain('dentro do prazo');
     expect(text.toLowerCase()).toContain('março');
     expect(estimateText({ kind: 'unknown' }, 'linkedInvestments')).toContain('investimentos');
+    expect(estimateText({ kind: 'unknown' }, 'linkedDebt')).toBe(
+      'O progresso acompanha as parcelas pagas da dívida vinculada.',
+    );
+    expect(estimateText({ kind: 'done' }, 'manual')).toBe(
+      'Meta alcançada. Que tal levar o mesmo valor por mês para a próxima meta?',
+    );
+    expect(estimateText({ kind: 'done' }, 'linkedInvestments')).toContain('bônus');
   });
 });
 
@@ -251,7 +286,10 @@ describe('formulário', () => {
       { ...filled, fundingMode: 'linkedDebt', targetAmount: '', initialAmount: 'xyz', linkedDebtId: 'd1' },
       today,
     );
-    expect(result.ok && result.input).toMatchObject({ targetAmount: 0, initialAmount: 0, linkedDebtId: 'd1' });
+    // undefined: o patch ignora, então editar a meta não apaga o ponto de partida gravado pelo serviço
+    expect(result.ok && result.input).toMatchObject({ targetAmount: 0, linkedDebtId: 'd1' });
+    expect(result.ok && result.input.initialAmount).toBeUndefined();
+    expect(goalToFormValues(goal({ fundingMode: 'linkedDebt', initialAmount: 50_000 })).initialAmount).toBe('');
   });
 
   it('ida e volta da edição', () => {

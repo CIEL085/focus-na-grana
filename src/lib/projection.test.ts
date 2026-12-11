@@ -352,6 +352,19 @@ describe('projectBalance: regras de caixa', () => {
     // faltam 80.000: 40.000 em dez, 40.000 em jan e nada depois; a meta concluída não aporta
     expect(expensesOf({ goals: [done, almost], goalContributions })).toEqual([40_000, 40_000, 0]);
   });
+
+  it('aporte do mês já registrado não entra de novo no mês atual', () => {
+    const goal: Goal = {
+      ...monthlyGoal,
+      id: 'paid',
+      targetAmount: 480_000,
+      initialAmount: 0,
+      monthlyContribution: 40_000,
+      deadline: '2027-12-31',
+    };
+    const goalContributions = [{ id: 'c', goalId: 'paid', amount: 40_000, date: '2026-12-05' }];
+    expect(expensesOf({ goals: [goal], goalContributions })).toEqual([0, 40_000, 40_000]);
+  });
 });
 
 describe('expenseTotalsByCategory', () => {
