@@ -13,7 +13,7 @@ Os PRs são empilhados: cada um parte do anterior. Faça o merge **nesta ordem**
 | [#3](https://github.com/CIEL085/focus-na-grana/pull/3) | 2     | Fox (mascote, balões, frases) e cartões 3D                      |
 | [#4](https://github.com/CIEL085/focus-na-grana/pull/4) | 3     | Dashboard, motor do Fox, lançamentos, fixas, ganhos, carteira   |
 | [#5](https://github.com/CIEL085/focus-na-grana/pull/5) | 4     | Projeção, investimentos, personalização, configurações, imagens |
-| Etapas 5 e 6 (último PR)                               | 5–6   | Metas, dicas, correções das revisões e polimento                |
+| [#6](https://github.com/CIEL085/focus-na-grana/pull/6) | 5–6   | Metas, dicas, correções das revisões e polimento                |
 
 Para rodar: `npm install` e `npm run dev` (http://localhost:5173).
 
