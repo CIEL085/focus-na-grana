@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 
-import foxIdle from '@/assets/mascot/fox-idle.png';
+import { FOX_POSES } from '@/components/mascot/fox-poses';
 import { useReducedMotionEffective, useUiPreferences } from '@/stores/ui-preferences';
 
 /**
@@ -21,7 +21,7 @@ export function FoxSlot() {
         transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
       >
         <img
-          src={foxIdle}
+          src={FOX_POSES.idle}
           alt="Fox, o mascote"
           width={112}
           height={112}
@@ -32,7 +32,7 @@ export function FoxSlot() {
 
       <div className="border-border bg-surface shadow-card pointer-events-none fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+0.75rem)] left-4 z-30 size-12 overflow-hidden rounded-full border sm:hidden">
         <img
-          src={foxIdle}
+          src={FOX_POSES.idle}
           alt="Fox, o mascote"
           width={48}
           height={48}

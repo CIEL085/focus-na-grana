@@ -54,12 +54,14 @@ Complementa o `docs/PLANEJAMENTO.md`. Se algo aqui conflitar com o planejamento,
 
 ## Quem edita o quê
 
-| Área                                                                                                                                       | Dono                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig*`, `eslint.config.js`, `src/app/routes.tsx`, `src/styles/*`, `index.html` | Orquestrador                                                         |
-| `src/app/providers.tsx`, `src/app/layout/*`                                                                                                | Orquestrador (delegado ao agente de layout quando o briefing disser) |
-| `src/components/ui/`, `src/stores/`                                                                                                        | Agente de design system                                              |
-| `src/types/`, `src/mocks/`, `src/services/`, `src/lib/`                                                                                    | Agente de dados                                                      |
-| `src/assets/`, `docs/assets-prompts/`                                                                                                      | Codex (imagens)                                                      |
+| Área                                                                                                                                       | Dono                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig*`, `eslint.config.js`, `src/app/routes.tsx`, `src/styles/*`, `index.html` | Orquestrador                                                               |
+| `src/app/providers.tsx`, `src/app/layout/*`                                                                                                | Orquestrador (delegado ao agente de layout quando o briefing disser)       |
+| `src/components/ui/`, `src/stores/`                                                                                                        | Agente de design system                                                    |
+| `src/types/`, `src/mocks/`, `src/services/`, `src/lib/`                                                                                    | Agente de dados                                                            |
+| `src/components/card3d/`, `src/features/cards/`                                                                                            | Agente de cartões (Etapa 2)                                                |
+| `src/components/mascot/`, `src/stores/mascot.ts`                                                                                           | Agente do Fox (Etapa 2). `fox-poses.ts` é a fonte única das imagens do Fox |
+| `src/assets/`, `docs/assets-prompts/`                                                                                                      | Codex (imagens)                                                            |
 
 Precisa de dependência ou rota nova? Peça no relatório; o orquestrador aplica.
