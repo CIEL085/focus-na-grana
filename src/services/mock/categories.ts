@@ -1,7 +1,7 @@
 import type { Category, Tag } from '@/types/entities';
 import { categoryInputSchema, categoryUpdateSchema, tagInputSchema, tagUpdateSchema } from '@/types/schemas';
 
-import { ValidationError } from '../errors';
+import { ConflictError, ValidationError } from '../errors';
 import type { CategoriesService, TagsService } from '../types';
 import { readState, run, writeState } from './store';
 import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from './util';
@@ -48,7 +48,16 @@ export function createCategoriesService(): CategoriesService {
       run(() => {
         const data = parseInput(categoryUpdateSchema, patch);
         const state = readState();
-        const next = applyPatch(findById(state.categories, id, 'Categoria'), data);
+        const current = findById(state.categories, id, 'Categoria');
+        // Trocar o tipo tiraria a categoria dos seletores de despesa, mas o histórico continua ligado a ela.
+        if (
+          data.kind !== undefined &&
+          data.kind !== current.kind &&
+          (state.transactions.some((t) => t.categoryId === id) || state.debts.some((d) => d.categoryId === id))
+        ) {
+          throw new ConflictError('Esta categoria já tem lançamentos; crie outra do tipo desejado.');
+        }
+        const next = applyPatch(current, data);
         writeState({ ...state, categories: replaceById(state.categories, next) });
         return next;
       }),
