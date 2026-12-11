@@ -193,7 +193,7 @@ export function TagsPanel() {
       />
       <RemoveTagDialog
         tag={removing}
-        usage={removing ? (usage.get(removing.id) ?? 0) : 0}
+        usage={transactions.isSuccess && removing ? (usage.get(removing.id) ?? 0) : null}
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
@@ -358,7 +358,8 @@ function RemoveTagDialog({
   onOpenChange,
 }: {
   tag: Tag | null;
-  usage: number;
+  /** `null` enquanto o uso ainda não foi contado (ou a contagem falhou). */
+  usage: number | null;
   onOpenChange: (open: boolean) => void;
 }) {
   const remove = useRemoveTag();
@@ -388,9 +389,11 @@ function RemoveTagDialog({
         <DialogHeader>
           <DialogTitle>Remover #{tag?.name}?</DialogTitle>
           <DialogDescription>
-            {usage > 0
-              ? `Ela sai ${usage === 1 ? 'do lançamento que a usa' : `dos ${usage} lançamentos que a usam`}. Os lançamentos continuam, só ficam sem essa etiqueta.`
-              : 'Ela ainda não foi usada em nenhum lançamento.'}
+            {usage === null
+              ? 'Os lançamentos que usam esta tag ficam sem ela.'
+              : usage > 0
+                ? `Ela sai ${usage === 1 ? 'do lançamento que a usa' : `dos ${usage} lançamentos que a usam`}. Os lançamentos continuam, só ficam sem essa etiqueta.`
+                : 'Ela ainda não foi usada em nenhum lançamento.'}
           </DialogDescription>
         </DialogHeader>
         <ErrorBox message={error} />

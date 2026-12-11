@@ -121,7 +121,7 @@ function ProfileForm({ settings }: { settings: Settings }) {
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
           O dia fica salvo, mas por enquanto os cálculos seguem o mês de calendário (dia 1 ao último dia). Ele passa a
-          valer numa próxima etapa do app.
+          valer na Fase 2 do app.
         </span>
       </p>
       <ErrorBox message={formError} />

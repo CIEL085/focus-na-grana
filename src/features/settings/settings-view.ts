@@ -1,5 +1,6 @@
 /** Lógica pura de Configurações: perfil, exportação dos dados e a confirmação forte do "restaurar". */
-import type { AppData, IsoDate, Settings } from '@/types/entities';
+import type { ReducedMotionPreference } from '@/stores/ui-preferences';
+import type { AppData, IsoDate, Settings, ThemePreference } from '@/types/entities';
 import { settingsUpdateSchema, type SettingsUpdate } from '@/types/schemas';
 
 export interface ProfileFormValues {
@@ -40,6 +41,27 @@ export const exportFileName = (today: IsoDate) => `focus-na-grana-${today}.json`
 /** JSON legível, com o momento da exportação, para a pessoa guardar ou abrir em outro programa. */
 export function serializeExport(data: AppData, exportedAt: string): string {
   return JSON.stringify({ app: 'Focus na Grana', exportedAt, data }, null, 2);
+}
+
+/**
+ * Tema, animação, Fox e dicas vivem no ThemeProvider e no store de preferências, não no `settings` do AppData.
+ * A exportação leva o que a pessoa escolheu de fato.
+ */
+export function withUiPreferences(
+  data: AppData,
+  theme: ThemePreference,
+  ui: { reducedMotion: ReducedMotionPreference } & Pick<Settings, 'mascotEnabled' | 'tipsFrequency'>,
+): AppData {
+  return {
+    ...data,
+    settings: {
+      ...data.settings,
+      theme,
+      reducedMotion: ui.reducedMotion === 'reduce',
+      mascotEnabled: ui.mascotEnabled,
+      tipsFrequency: ui.tipsFrequency,
+    },
+  };
 }
 
 /** Dias possíveis do início do mês financeiro (1–28, igual ao schema). */

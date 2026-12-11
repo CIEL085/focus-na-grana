@@ -84,12 +84,16 @@ export function CategoriesPanel({ onCreate, onEdit }: CategoriesPanelProps) {
           action: {
             label: 'Desfazer',
             altText: `Desarquivar ${category.name}`,
-            onClick: () => void unarchive.mutateAsync(category.id),
+            onClick: () => void toggleArchive(category, false),
           },
         }),
       });
     } catch (error) {
-      toast({ tone: 'danger', title: 'Não deu para arquivar agora', description: messageOf(error) });
+      toast({
+        tone: 'danger',
+        title: toArchived ? 'Não deu para arquivar agora' : 'Não deu para desarquivar agora',
+        description: messageOf(error),
+      });
     }
   }
 
@@ -248,8 +252,14 @@ function CategoryRow({ category, position, total, onDrop, onMove, onEdit, onArch
           label={`Descer ${category.name}`}
           size="sm"
           aria-disabled={last || undefined}
-          onClick={() => {
-            if (!last) onMove(1);
+          onClick={(event) => {
+            if (last) return;
+            const el = event.currentTarget;
+            onMove(1);
+            // o React move este nó com insertBefore ao reordenar, e isso tira o foco dele
+            requestAnimationFrame(() => {
+              el.focus();
+            });
           }}
         >
           <ArrowDown />

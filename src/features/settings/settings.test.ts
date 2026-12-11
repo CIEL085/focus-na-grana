@@ -9,6 +9,7 @@ import {
   profileToFormValues,
   serializeExport,
   validateProfileForm,
+  withUiPreferences,
 } from './settings-view';
 
 describe('restaurar dados de exemplo', () => {
@@ -30,6 +31,37 @@ describe('exportar', () => {
     const data = { categories: [], settings: { displayName: 'Ana' } } as unknown as AppData;
     const text = serializeExport(data, '2026-12-11T10:00:00.000Z');
     expect(JSON.parse(text)).toEqual({ app: 'Focus na Grana', exportedAt: '2026-12-11T10:00:00.000Z', data });
+  });
+
+  it('leva as preferências atuais da tela, não as do seed', () => {
+    const data = {
+      categories: [],
+      settings: {
+        theme: 'system',
+        monthStartDay: 5,
+        reducedMotion: false,
+        mascotEnabled: true,
+        tipsFrequency: 'normal',
+        displayName: 'Ana',
+      },
+    } as unknown as AppData;
+    const out = withUiPreferences(data, 'light', {
+      reducedMotion: 'reduce',
+      mascotEnabled: false,
+      tipsFrequency: 'low',
+    });
+    expect(out.settings).toEqual({
+      theme: 'light',
+      monthStartDay: 5,
+      reducedMotion: true,
+      mascotEnabled: false,
+      tipsFrequency: 'low',
+      displayName: 'Ana',
+    });
+    expect(
+      withUiPreferences(data, 'dark', { reducedMotion: 'system', mascotEnabled: true, tipsFrequency: 'high' }).settings
+        .reducedMotion,
+    ).toBe(false);
   });
 });
 

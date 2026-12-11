@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
 import { RootLayout } from '@/app/layout/RootLayout';
-import { PlaceholderPage } from '@/app/PlaceholderPage';
+import { NotFoundPage } from '@/app/NotFoundPage';
 import { RouteLoading } from '@/app/RouteLoading';
 
 /** Mapa de telas (§3). Cada etapa troca o placeholder pela página da feature. */
@@ -64,7 +64,7 @@ export const router = createBrowserRouter([
             },
           ]
         : []),
-      { path: '*', element: <PlaceholderPage title="Página não encontrada" /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);
