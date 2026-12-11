@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Debt } from '@/types/entities';
 
-import { debtToFormValues, EMPTY_DEBT_FORM, monthGrid, validateDebtForm } from './fixed-view';
+import { debtRemovalSummary, debtToFormValues, EMPTY_DEBT_FORM, monthGrid, validateDebtForm } from './fixed-view';
 
 describe('validateDebtForm', () => {
   const filled = {
@@ -74,5 +74,24 @@ describe('monthGrid', () => {
     expect(grid.every((week) => week.length === 7)).toBe(true);
     expect(grid.flat().filter(Boolean)).toHaveLength(31);
     expect(grid.at(-1)?.at(-1)).toBeNull();
+  });
+});
+
+describe('debtRemovalSummary', () => {
+  it('separa as parcelas não pagas em vencidas e futuras, com quantidade e valor', () => {
+    const summary = debtRemovalSummary(
+      [
+        { status: 'paid', date: '2026-10-10', amount: 30_000 },
+        { status: 'overdue', date: '2026-11-10', amount: 30_000 },
+        { status: 'pending', date: '2026-12-09', amount: 30_000 },
+        { status: 'pending', date: '2026-12-10', amount: 30_000 },
+        { status: 'pending', date: '2027-01-10', amount: 30_000 },
+      ],
+      '2026-12-10',
+    );
+    expect(summary).toEqual({
+      overdue: { count: 2, amount: 60_000 },
+      upcoming: { count: 2, amount: 60_000 },
+    });
   });
 });

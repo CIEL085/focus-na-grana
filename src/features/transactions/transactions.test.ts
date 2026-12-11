@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Card } from '@/types/entities';
+import type { Card, Transaction } from '@/types/entities';
 
 import {
+  editedInstallmentPlan,
   emptyTransactionForm,
   expandRecurrence,
   installmentPlan,
+  transactionPatch,
   recurrenceDates,
   validateTransactionForm,
   type TransactionFormValues,
@@ -112,6 +114,46 @@ describe('installmentPlan', () => {
   it('compra no dia do fechamento cai na fatura seguinte; valor pequeno demais não gera plano', () => {
     expect(installmentPlan(500, 1, '2026-12-25', card)[0]?.invoiceMonth).toBe('2027-01');
     expect(installmentPlan(2, 3, '2026-12-10', card)).toEqual([]);
+  });
+
+  it('data vazia/inválida ou parcelas fora de 1 a 48 (ou fracionárias) dão prévia vazia, sem exceção', () => {
+    expect(installmentPlan(1000, 2, '', card)).toEqual([]);
+    expect(installmentPlan(1000, 2, '2026-02-30', card)).toEqual([]);
+    expect(installmentPlan(1000, 0.5, '2026-12-10', card)).toEqual([]);
+    expect(installmentPlan(100_000, 49, '2026-12-10', card)).toEqual([]);
+    expect(installmentPlan(1000, Number.NaN, '2026-12-10', card)).toEqual([]);
+  });
+});
+
+describe('editedInstallmentPlan (editar uma parcela)', () => {
+  const card: Pick<Card, 'closingDay' | 'dueDay' | 'rules'> = { closingDay: 20, dueDay: 5 };
+  const third: Pick<Transaction, 'date' | 'cardId' | 'installment' | 'invoiceMonth'> = {
+    date: '2026-01-10',
+    cardId: 'k',
+    installment: { n: 3, total: 3 },
+    invoiceMonth: '2026-03',
+  };
+
+  it('mostra a fatura gravada da parcela, não a da 1ª', () => {
+    expect(editedInstallmentPlan(third, 500, '2026-01-10', 'k', card)).toEqual([
+      { n: 3, amount: 500, invoiceMonth: '2026-03', dueDate: '2026-04-05' },
+    ]);
+  });
+
+  it('se a data muda, recalcula a partir da parcela n', () => {
+    expect(editedInstallmentPlan(third, 500, '2026-01-25', 'k', card)[0]?.invoiceMonth).toBe('2026-04');
+    expect(editedInstallmentPlan(third, 500, '', 'k', card)).toEqual([]);
+  });
+});
+
+describe('transactionPatch', () => {
+  it('fora do crédito sem conta manda accountId null (limpa a conta na edição)', () => {
+    const result = validateTransactionForm({ ...base, accountId: '', paid: false }, 'edit');
+    if (!result.ok) throw new Error('formulário deveria ser válido');
+    expect(transactionPatch(result.input)).toMatchObject({ accountId: null, status: 'pending' });
+    const withAccount = validateTransactionForm(base, 'edit');
+    if (!withAccount.ok) throw new Error('formulário deveria ser válido');
+    expect(transactionPatch(withAccount.input).accountId).toBe('acc-1');
   });
 });
 

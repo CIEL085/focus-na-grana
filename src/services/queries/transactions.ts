@@ -31,6 +31,15 @@ export function useCreateTransaction() {
   });
 }
 
+/** Vários lançamentos de uma vez (repetição): tudo ou nada, com uma única invalidação. */
+export function useCreateTransactions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (inputs: TransactionInput[]) => services.transactions.createMany(inputs),
+    onSuccess: () => invalidateMoney(queryClient),
+  });
+}
+
 export function useUpdateTransaction() {
   const queryClient = useQueryClient();
   return useMutation({

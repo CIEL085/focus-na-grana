@@ -59,6 +59,18 @@ export function stackDepth(index: number, active: number, count: number): { dept
   return { depth, visible: depth <= STACK_BEHIND };
 }
 
+/** Cartões de trás que aparecem na pilha (a borda visível vira botão de seleção), do mais próximo ao mais distante. */
+export function backCardSelectors(count: number, active: number): { index: number; depth: number }[] {
+  const selectors: { index: number; depth: number }[] = [];
+  for (let depth = 1; depth <= Math.min(STACK_BEHIND, count - 1); depth++) {
+    selectors.push({ index: wrapIndex(active + depth, count), depth });
+  }
+  return selectors;
+}
+
+/** Diálogo responsivo: enquanto aberto fica no modo da abertura (trocar a árvore apagaria o formulário). */
+export const frozenWhileOpen = <T>(frozen: T, live: T, open: boolean): T => (open ? frozen : live);
+
 export interface DayGroup {
   date: IsoDate;
   total: Cents;

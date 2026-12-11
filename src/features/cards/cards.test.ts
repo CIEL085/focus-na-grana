@@ -4,7 +4,16 @@ import type { Invoice } from '@/services/types';
 import type { Card, Transaction } from '@/types/entities';
 
 import { cardToFormValues, EMPTY_CARD_FORM, previewFromForm, validateCardForm, type CardFormValues } from './card-form';
-import { groupByDay, invoiceWindow, spendingByCategory, stackDepth, limitColor, wrapIndex } from './card-view';
+import {
+  backCardSelectors,
+  frozenWhileOpen,
+  groupByDay,
+  invoiceWindow,
+  limitColor,
+  spendingByCategory,
+  stackDepth,
+  wrapIndex,
+} from './card-view';
 
 const filled: CardFormValues = {
   ...EMPTY_CARD_FORM,
@@ -165,5 +174,23 @@ describe('fatura', () => {
       '2027-01',
       '2027-02',
     ]);
+  });
+});
+
+describe('frozenWhileOpen (diálogo responsivo)', () => {
+  it('com o diálogo aberto mantém o modo da abertura; fechado acompanha a tela', () => {
+    expect(frozenWhileOpen(false, true, true)).toBe(false);
+    expect(frozenWhileOpen(false, true, false)).toBe(true);
+  });
+});
+
+describe('backCardSelectors', () => {
+  it('um botão por cartão visível atrás do da frente, do mais próximo ao mais distante', () => {
+    expect(backCardSelectors(4, 1)).toEqual([
+      { index: 2, depth: 1 },
+      { index: 3, depth: 2 },
+    ]);
+    expect(backCardSelectors(2, 1)).toEqual([{ index: 0, depth: 1 }]);
+    expect(backCardSelectors(1, 0)).toEqual([]);
   });
 });

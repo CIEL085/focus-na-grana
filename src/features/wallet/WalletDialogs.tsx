@@ -208,7 +208,7 @@ function AccountForm({ account, onSaved }: { account: Account | undefined; onSav
                     />
                     <span
                       className={cn(
-                        'rounded-input border-border flex size-10 items-center justify-center border',
+                        'rounded-input border-border-control flex size-10 items-center justify-center border',
                         'peer-checked:border-brand-500 peer-checked:bg-brand-500/10 peer-focus-visible:ring-brand-500/60 peer-focus-visible:ring-3',
                       )}
                     >
@@ -259,13 +259,31 @@ export function AdjustBalanceDialog({
   account: AccountWithBalance | null;
   onOpenChange: (open: boolean) => void;
 }) {
+  return (
+    <Dialog open={account !== null} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent size="sm">
+        {/* key por conta: cada abertura começa limpa (nada do ajuste anterior fica preenchido). */}
+        {account ? (
+          <AdjustBalanceForm
+            key={account.id}
+            account={account}
+            onDone={() => {
+              onOpenChange(false);
+            }}
+          />
+        ) : null}
+      </ResponsiveDialogContent>
+    </Dialog>
+  );
+}
+
+function AdjustBalanceForm({ account, onDone }: { account: AccountWithBalance; onDone: () => void }) {
   const adjust = useAdjustBalance();
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    if (!account) return;
     const cents = parseBRL(value);
     if (cents === null) {
       setError('Informe o saldo em reais, ex.: 1.250,00.');
@@ -279,73 +297,59 @@ export function AdjustBalanceDialog({
         title: 'Saldo ajustado',
         description: `${account.name}: ${adj.amount > 0 ? '+' : '−'}${formatBRL(Math.abs(adj.amount))} de diferença registrada.`,
       });
-      onOpenChange(false);
+      onDone();
     } catch (e) {
       setError(messageOf(e));
     }
   }
 
   return (
-    <Dialog
-      open={account !== null}
-      onOpenChange={(open) => {
-        setValue('');
-        setNote('');
-        setError(null);
-        onOpenChange(open);
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
       }}
+      className="grid gap-4"
     >
-      <ResponsiveDialogContent size="sm">
-        {account ? (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-            className="grid gap-4"
-          >
-            <DialogHeader>
-              <DialogTitle>Ajustar saldo de {account.name}</DialogTitle>
-              <DialogDescription>
-                Aqui está {formatBRL(account.balance)}. Conferiu no app do banco e é outro valor? Informe o saldo real.
-              </DialogDescription>
-            </DialogHeader>
-            <FormField label="Saldo real hoje" required error={error ?? undefined}>
-              <Input
-                inputMode="decimal"
-                leading="R$"
-                placeholder="0,00"
-                className="tabular"
-                autoFocus
-                value={value}
-                onChange={(event) => {
-                  setValue(event.target.value);
-                }}
-              />
-            </FormField>
-            <FormField label="Observação">
-              <Input
-                maxLength={200}
-                placeholder="Ex.: tarifa que não lancei"
-                value={note}
-                onChange={(event) => {
-                  setNote(event.target.value);
-                }}
-              />
-            </FormField>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button variant="ghost">Cancelar</Button>
-              </DialogClose>
-              <Button type="submit" loading={adjust.isPending}>
-                Ajustar
-              </Button>
-            </DialogFooter>
-          </form>
-        ) : null}
-      </ResponsiveDialogContent>
-    </Dialog>
+      <DialogHeader>
+        <DialogTitle>Ajustar saldo de {account.name}</DialogTitle>
+        <DialogDescription>
+          Aqui está {formatBRL(account.balance)}. Conferiu no app do banco e é outro valor? Informe o saldo real.
+        </DialogDescription>
+      </DialogHeader>
+      <FormField label="Saldo real hoje" required error={error ?? undefined}>
+        <Input
+          inputMode="decimal"
+          leading="R$"
+          placeholder="0,00"
+          className="tabular"
+          autoFocus
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value);
+          }}
+        />
+      </FormField>
+      <FormField label="Observação">
+        <Input
+          maxLength={200}
+          placeholder="Ex.: tarifa que não lancei"
+          value={note}
+          onChange={(event) => {
+            setNote(event.target.value);
+          }}
+        />
+      </FormField>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="ghost">Cancelar</Button>
+        </DialogClose>
+        <Button type="submit" loading={adjust.isPending}>
+          Ajustar
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -476,6 +480,7 @@ export function TransferDialog({
               <Input
                 type="date"
                 value={date}
+                max={today}
                 onChange={(event) => {
                   setDate(event.target.value);
                 }}

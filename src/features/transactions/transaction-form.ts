@@ -2,11 +2,11 @@
  * Lógica pura do formulário de lançamento: o formulário guarda texto (valor em reais, parcelas digitadas) e aqui
  * isso vira `TransactionInput` validado pelo `transactionInputSchema` (mesmas mensagens do serviço).
  */
-import { addMonthsToMonth, dateInMonth, monthOf } from '@/lib/dates';
+import { addMonthsToMonth, dateInMonth, isIsoDate, monthOf } from '@/lib/dates';
 import { dueDateOf, invoiceMonthForCard } from '@/lib/invoices';
 import { formatBRL, parseBRL, splitInstallments } from '@/lib/money';
 import type { Card, Cents, IsoDate, PaymentMethod, Transaction, TransactionKind, YearMonth } from '@/types/entities';
-import { transactionInputSchema, type TransactionInput } from '@/types/schemas';
+import { transactionInputSchema, type TransactionInput, type TransactionUpdate } from '@/types/schemas';
 
 export type Repeat = 'none' | 'monthly' | 'yearly';
 
@@ -135,6 +135,11 @@ export function validateTransactionForm(
   return { ok: true, input, repeat, repeatUntil };
 }
 
+/** Entrada validada → patch da edição: fora do crédito, sem conta vira `null` ("Escolho quando pagar" tira a conta). */
+export function transactionPatch(input: TransactionInput): TransactionUpdate {
+  return input.paymentMethod !== 'credit' && input.accountId === undefined ? { ...input, accountId: null } : input;
+}
+
 /** Quantos meses à frente uma repetição é lançada de uma vez (mesmo horizonte das dívidas recorrentes). */
 export const RECURRENCE_HORIZON_MONTHS = 12;
 
@@ -173,16 +178,38 @@ export interface PlannedInstallment {
   dueDate: IsoDate;
 }
 
-/** Onde cada parcela cai: valor (sobra na 1ª), fatura e vencimento, pelas regras do cartão. */
+type CardRules = Pick<Card, 'closingDay' | 'dueDay' | 'rules'>;
+
+/** Onde cada parcela cai: valor (sobra na 1ª), fatura e vencimento. Data inválida ou parcelas fora de 1–48: vazio. */
 export function installmentPlan(
   amount: Cents,
   count: number,
   purchaseDate: IsoDate,
-  card: Pick<Card, 'closingDay' | 'dueDay' | 'rules'>,
+  card: CardRules,
 ): PlannedInstallment[] {
-  if (amount < count || count < 1) return [];
+  if (!isIsoDate(purchaseDate) || !Number.isInteger(count) || count < 1 || count > 48 || amount < count) return [];
   return splitInstallments(amount, count).map((value, index) => {
     const invoiceMonth = invoiceMonthForCard(purchaseDate, card, index);
     return { n: index + 1, amount: value, invoiceMonth, dueDate: dueDateOf(card, invoiceMonth) };
   });
+}
+
+/**
+ * Prévia na edição de um lançamento no crédito: a fatura gravada desta parcela; se a data ou o cartão mudarem,
+ * recalcula como o serviço faz (a parcela n cai n − 1 faturas depois da compra).
+ */
+export function editedInstallmentPlan(
+  tx: Pick<Transaction, 'date' | 'cardId' | 'installment' | 'invoiceMonth'>,
+  amount: Cents,
+  date: IsoDate,
+  cardId: string,
+  card: CardRules,
+): PlannedInstallment[] {
+  if (!isIsoDate(date)) return [];
+  const index = (tx.installment?.n ?? 1) - 1;
+  const invoiceMonth =
+    tx.invoiceMonth !== undefined && date === tx.date && cardId === tx.cardId
+      ? tx.invoiceMonth
+      : invoiceMonthForCard(date, card, index);
+  return [{ n: index + 1, amount, invoiceMonth, dueDate: dueDateOf(card, invoiceMonth) }];
 }

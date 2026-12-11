@@ -1,7 +1,8 @@
 /** Lógica pura de /fixas: formulário de dívida e grade do calendário do mês. */
+import { effectiveStatus } from '@/lib/balances';
 import { dateInMonth, daysInMonth, parseIsoDate } from '@/lib/dates';
 import { formatBRL, parseBRL } from '@/lib/money';
-import type { Debt, DebtType, IsoDate, YearMonth } from '@/types/entities';
+import type { Cents, Debt, DebtType, IsoDate, Transaction, YearMonth } from '@/types/entities';
 import { debtInputSchema, type DebtInput } from '@/types/schemas';
 
 export const DEBT_TYPE_LABEL: Record<DebtType, string> = {
@@ -97,4 +98,25 @@ export function monthGrid(month: YearMonth): (IsoDate | null)[][] {
   ];
   while (cells.length % 7 !== 0) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+
+export interface DebtRemovalSummary {
+  overdue: { count: number; amount: Cents };
+  upcoming: { count: number; amount: Cents };
+}
+
+/** O que some ao excluir a dívida: todas as parcelas não pagas, vencidas (atrasadas) e futuras. */
+export function debtRemovalSummary(
+  installments: readonly Pick<Transaction, 'status' | 'date' | 'amount'>[],
+  today: IsoDate,
+): DebtRemovalSummary {
+  const summary: DebtRemovalSummary = { overdue: { count: 0, amount: 0 }, upcoming: { count: 0, amount: 0 } };
+  for (const tx of installments) {
+    const status = effectiveStatus(tx, today);
+    if (status === 'paid') continue;
+    const bucket = status === 'overdue' ? summary.overdue : summary.upcoming;
+    bucket.count++;
+    bucket.amount += tx.amount;
+  }
+  return summary;
 }

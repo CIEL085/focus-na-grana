@@ -214,7 +214,7 @@ function CardForm({ card, onSaved }: { card: Card | undefined; onSaved: (card: C
                 <span
                   aria-hidden
                   className={cn(
-                    'border-border relative block aspect-[1.586] overflow-hidden rounded-[8px] border',
+                    'border-border-control relative block aspect-[1.586] overflow-hidden rounded-[8px] border',
                     'peer-checked:ring-brand-500 peer-checked:ring-offset-elevated peer-checked:ring-2 peer-checked:ring-offset-2',
                     'peer-focus-visible:ring-brand-500/60 peer-focus-visible:ring-3',
                   )}

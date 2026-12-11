@@ -34,7 +34,7 @@ import { useReducedMotionEffective } from '@/stores/ui-preferences';
 import type { Account } from '@/types/entities';
 
 import { AccountFormDialog, AdjustBalanceDialog, TransferDialog } from './WalletDialogs';
-import { ACCOUNT_TYPE_LABEL, walletSeries, type WalletPoint } from './wallet-view';
+import { ACCOUNT_TYPE_LABEL, walletOpening, walletSeries, type WalletPoint } from './wallet-view';
 
 /** /carteira (§4.6.1): saldo de cada conta, total da carteira e a evolução dele no mês. */
 export function WalletPage() {
@@ -207,10 +207,12 @@ export function WalletPage() {
 function WalletTotal({ total, accounts }: { total: number; accounts: AccountWithBalance[] }) {
   const month = usePeriod((s) => s.month);
   const ledger = useWalletLedger();
-  const series = ledger.data ? walletSeries(accounts, ledger.data, month, todayISO()) : [];
-  const first = series[0];
+  const today = todayISO();
+  const series = ledger.data ? walletSeries(accounts, ledger.data, month, today) : [];
+  const opening = ledger.data ? walletOpening(accounts, ledger.data, month, today) : 0;
   const last = series.at(-1);
-  const change = first && last ? last.total - first.total : 0;
+  // Parte do saldo de abertura (fim do mês anterior): o que entrou ou saiu no dia 1º também conta.
+  const change = last ? last.total - opening : 0;
 
   return (
     <Card>
@@ -235,9 +237,9 @@ function WalletTotal({ total, accounts }: { total: number; accounts: AccountWith
           ) : (
             <>
               <WalletChart series={series} />
-              {first && last ? (
+              {last ? (
                 <p className="text-muted text-sm">
-                  Dia 1º: <span className="text-primary tabular font-medium">{formatBRL(first.total)}</span> ·{' '}
+                  Início do mês: <span className="text-primary tabular font-medium">{formatBRL(opening)}</span> ·{' '}
                   {formatDate(last.date, "d 'de' MMM")}:{' '}
                   <span className="text-primary tabular font-medium">{formatBRL(last.total)}</span>
                   {change === 0 ? null : (
@@ -250,6 +252,10 @@ function WalletTotal({ total, accounts }: { total: number; accounts: AccountWith
                   )}
                 </p>
               ) : null}
+              <p className="text-muted text-xs">
+                O histórico usa a data de cada lançamento: uma conta paga depois do vencimento aparece no dia do
+                vencimento.
+              </p>
             </>
           )}
         </div>
