@@ -129,7 +129,7 @@ export function RootLayout() {
             className={cn(
               'mx-auto w-full max-w-7xl px-[max(1rem,env(safe-area-inset-left))] py-6 sm:px-6 lg:px-8 lg:py-8',
               // Espaço para a barra inferior + botão flutuante (celular) e para o Fox (desktop)
-              'pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-36',
+              'pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-36',
             )}
           >
             <PageTransition />
