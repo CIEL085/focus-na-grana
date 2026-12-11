@@ -6,7 +6,7 @@ export interface ValidationIssue {
   message: string;
 }
 
-export type ServiceErrorCode = 'validation' | 'not_found' | 'conflict';
+export type ServiceErrorCode = 'validation' | 'not_found' | 'conflict' | 'persistence';
 
 export class ServiceError extends Error {
   readonly code: ServiceErrorCode;
@@ -42,5 +42,13 @@ export class ConflictError extends ServiceError {
   constructor(message: string) {
     super('conflict', message);
     this.name = 'ConflictError';
+  }
+}
+
+/** Não foi possível gravar (armazenamento cheio ou bloqueado): a alteração NÃO foi salva. */
+export class PersistenceError extends ServiceError {
+  constructor() {
+    super('persistence', 'Não foi possível salvar: o armazenamento do navegador está cheio ou bloqueado.');
+    this.name = 'PersistenceError';
   }
 }

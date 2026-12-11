@@ -2,6 +2,7 @@
 import type { Investment } from '@/types/entities';
 import { investmentInputSchema, investmentUpdateSchema, settingsUpdateSchema } from '@/types/schemas';
 
+import { ConflictError } from '../errors';
 import type { InvestmentsService, SettingsService, TipsService } from '../types';
 import { readState, run, writeState } from './store';
 import { applyPatch, findById, newId, parseInput, replaceById, withoutUndefined } from './util';
@@ -34,6 +35,19 @@ export function createInvestmentsService(): InvestmentsService {
       run(() => {
         const state = readState();
         findById(state.investments, id, 'Investimento');
+        // Meta vinculada precisa de ao menos um investimento: não dá para tirar o último.
+        const onlyLink = state.goals.find(
+          (g) =>
+            g.status !== 'archived' &&
+            g.fundingMode === 'linkedInvestments' &&
+            g.linkedInvestmentIds?.length === 1 &&
+            g.linkedInvestmentIds[0] === id,
+        );
+        if (onlyLink) {
+          throw new ConflictError(
+            `A meta "${onlyLink.name}" depende só deste investimento. Vincule outro ou mude a meta antes.`,
+          );
+        }
         writeState({
           ...state,
           investments: state.investments.filter((i) => i.id !== id),

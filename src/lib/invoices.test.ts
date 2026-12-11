@@ -5,6 +5,8 @@ import type { InvoicePayment, Transaction } from '@/types/entities';
 import { splitInstallments } from './money';
 import {
   cardUsedLimit,
+  invoiceMonthOfTransaction,
+  withInvoiceMonth,
   dueDateFor,
   futureInstallments,
   invoiceMonthFor,
@@ -121,11 +123,16 @@ describe('invoiceStatus', () => {
   ];
 
   it('classifica aberta, fechada, vencida e paga', () => {
-    expect(invoiceStatus(card, '2026-12', [], '2026-12-10')).toBe('open'); // fecha dia 25
-    expect(invoiceStatus(card, '2026-12', [], '2026-12-25')).toBe('closed'); // fechou hoje
-    expect(invoiceStatus(card, '2026-12', [], '2027-01-05')).toBe('closed'); // vence hoje
-    expect(invoiceStatus(card, '2026-12', [], '2027-01-06')).toBe('overdue');
-    expect(invoiceStatus(card, '2026-11', payments, '2026-12-10')).toBe('paid');
+    expect(invoiceStatus(card, '2026-12', [], '2026-12-10', 100)).toBe('open'); // fecha dia 25
+    expect(invoiceStatus(card, '2026-12', [], '2026-12-25', 100)).toBe('closed'); // fechou hoje
+    expect(invoiceStatus(card, '2026-12', [], '2027-01-05', 100)).toBe('closed'); // vence hoje
+    expect(invoiceStatus(card, '2026-12', [], '2027-01-06', 100)).toBe('overdue');
+    expect(invoiceStatus(card, '2026-11', payments, '2026-12-10', 100)).toBe('paid');
+  });
+
+  it('ciclo fechado sem lançamentos é "empty", nunca atrasado; antes do fechamento segue aberto', () => {
+    expect(invoiceStatus(card, '2026-10', [], '2026-12-10', 0)).toBe('empty');
+    expect(invoiceStatus(card, '2026-12', [], '2026-12-10', 0)).toBe('open');
   });
 });
 
@@ -150,10 +157,45 @@ describe('futureInstallments e limite usado', () => {
 
   it('limite usado = tudo que ainda não foi pago (inclui parcelas futuras)', () => {
     const all = 4_000 + 30_000 + 60_000;
-    expect(cardUsedLimit(card, txs, [])).toBe(all);
+    expect(cardUsedLimit(card, txs, [], '2026-12-10')).toBe(all);
     const paid: InvoicePayment[] = [
       { id: 'x', cardId: 'c1', accountId: 'a', invoiceMonth: '2026-10', amount: 10_000, date: '2026-11-05' },
     ];
-    expect(cardUsedLimit(card, txs, paid)).toBe(all - 10_000);
+    expect(cardUsedLimit(card, txs, paid, '2026-12-10')).toBe(all - 10_000);
+  });
+});
+
+describe('limite usado e compras futuras', () => {
+  it('não conta lançamento com data da compra depois de hoje (ex.: assinatura prevista)', () => {
+    const txs = [
+      credit({ id: 'hoje', date: '2026-12-10', amount: 5_000 }),
+      credit({ id: 'futura', date: '2026-12-14', amount: 3_000 }),
+    ];
+    expect(cardUsedLimit(card, txs, [], '2026-12-10')).toBe(5_000);
+    expect(cardUsedLimit(card, txs, [], '2026-12-14')).toBe(8_000);
+  });
+
+  it('parcelas futuras de uma compra JÁ feita continuam comprometendo o limite', () => {
+    const txs = installments('p', '2026-12-10', 30_000, 3);
+    expect(cardUsedLimit(card, txs, [], '2026-12-10')).toBe(30_000);
+  });
+});
+
+describe('mês da fatura gravado no lançamento', () => {
+  it('withInvoiceMonth grava o mês já considerando o número da parcela', () => {
+    const [first, second] = installments('p', '2026-12-04', 20_000, 2).map((t) => withInvoiceMonth(t, card));
+    expect(first?.invoiceMonth).toBe('2026-12');
+    expect(second?.invoiceMonth).toBe('2027-01');
+  });
+
+  it('mudar o dia de fechamento não reclassifica lançamento que já tem o mês gravado', () => {
+    const stored = withInvoiceMonth(credit({ id: 'a', date: '2026-12-04', amount: 10_000 }), card); // fecha dia 25 -> dez
+    const newRule = { id: 'c1', closingDay: 3, dueDay: 5 };
+    expect(invoiceMonthOfTransaction(stored, newRule)).toBe('2026-12');
+    expect(invoiceTotal(newRule, '2026-12', [stored])).toBe(10_000);
+    expect(invoiceTotal(newRule, '2027-01', [stored])).toBe(0);
+    // sem o campo (dado antigo), vale a regra atual do cartão
+    const legacy = credit({ id: 'b', date: '2026-12-04', amount: 10_000 });
+    expect(invoiceMonthOfTransaction(legacy, newRule)).toBe('2027-01');
   });
 });

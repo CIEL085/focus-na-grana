@@ -4,6 +4,8 @@ import type { Account, AppData, Card, Debt, Investment, Transaction } from '@/ty
 
 import {
   accountBalance,
+  accountBalanceAt,
+  averageMonthlyExpenses,
   debtRemaining,
   effectiveStatus,
   emergencyReserveMonths,
@@ -93,6 +95,31 @@ describe('accountBalance', () => {
       acc('a4', 5_000),
     ];
     expect(walletTotal(accounts, empty)).toBe(105_000);
+  });
+});
+
+describe('accountBalanceAt', () => {
+  it('considera só os movimentos até a data pedida', () => {
+    const ledger: Ledger = {
+      ...empty,
+      transactions: [
+        tx({ id: '1', kind: 'income', amount: 10_000, date: '2026-12-07' }),
+        tx({ id: '2', amount: 5_000, date: '2026-12-09', paymentMethod: 'pix' }),
+      ],
+    };
+    expect(accountBalanceAt(acc('a1', 10_000), ledger, '2026-12-06')).toBe(10_000);
+    expect(accountBalanceAt(acc('a1', 10_000), ledger, '2026-12-08')).toBe(20_000);
+    expect(accountBalanceAt(acc('a1', 10_000), ledger, '2026-12-09')).toBe(15_000);
+  });
+});
+
+describe('averageMonthlyExpenses', () => {
+  it('recusa quantidade de meses que não seja inteiro positivo (nada de NaN)', () => {
+    const data = { transactions: [], cards: [], invoicePayments: [] };
+    expect(() => averageMonthlyExpenses('2026-12', 0, data)).toThrow(RangeError);
+    expect(() => averageMonthlyExpenses('2026-12', -1, data)).toThrow(RangeError);
+    expect(() => averageMonthlyExpenses('2026-12', 1.5, data)).toThrow(RangeError);
+    expect(averageMonthlyExpenses('2026-12', 3, data)).toBe(0);
   });
 });
 

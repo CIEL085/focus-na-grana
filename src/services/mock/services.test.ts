@@ -204,7 +204,7 @@ describe('cartões e faturas', () => {
         nickname: 'X',
         bank: 'Y',
         brand: 'visa',
-        last4: '4111111111111111',
+        last4: '41111',
         limit: 1000,
         closingDay: 1,
         dueDay: 8,

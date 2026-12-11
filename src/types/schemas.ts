@@ -19,7 +19,7 @@ const cents = z.int({ error: 'Informe o valor em centavos (número inteiro).' })
 const nonNegativeCents = cents.min(0, { error: 'O valor não pode ser negativo.' });
 const positiveCents = cents.positive({ error: 'O valor deve ser maior que zero.' });
 const isoDateSchema = z.string().refine(isIsoDate, { error: 'Data inválida (use AAAA-MM-DD).' });
-const yearMonthSchema = z.string().refine(isYearMonth, { error: 'Mês inválido (use AAAA-MM).' });
+export const yearMonthSchema = z.string().refine(isYearMonth, { error: 'Mês inválido (use AAAA-MM).' });
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, { error: 'Cor inválida (use #RRGGBB).' });
 const iconName = z.string().min(1, { error: 'Escolha um ícone.' }).max(60);
 const dayOfMonth = z.int().min(1, { error: 'Dia entre 1 e 31.' }).max(31, { error: 'Dia entre 1 e 31.' });
@@ -189,11 +189,19 @@ interface TransactionRuleFields {
   accountId?: string | undefined;
   cardId?: string | undefined;
   installments?: number | undefined;
+  amount?: number | undefined;
   status?: 'paid' | 'pending' | 'overdue' | undefined;
 }
 
 /** Regras que cruzam campos. Exportada para o serviço revalidar a edição. */
 export function checkTransactionRules(t: TransactionRuleFields, ctx: z.RefinementCtx): void {
+  if (t.installments !== undefined && t.amount !== undefined && t.amount < t.installments) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['amount'],
+      message: 'O valor é pequeno demais: cada parcela precisa ter ao menos R$ 0,01.',
+    });
+  }
   if (t.paymentMethod === 'credit') {
     if (t.kind === 'income') {
       ctx.addIssue({ code: 'custom', path: ['paymentMethod'], message: 'Receita não pode ser no crédito.' });
@@ -244,7 +252,8 @@ export const debtInputSchema = debtBaseSchema.superRefine((d, ctx) => {
   if (d.type !== 'recurring' && d.installmentsTotal < 1) {
     ctx.addIssue({ code: 'custom', path: ['installmentsTotal'], message: 'Informe o total de parcelas.' });
   }
-  if ((d.installmentsPaid ?? 0) > d.installmentsTotal) {
+  // Recorrente não tem número finito de parcelas: o contador de pagas só cresce.
+  if (d.type !== 'recurring' && (d.installmentsPaid ?? 0) > d.installmentsTotal) {
     ctx.addIssue({
       code: 'custom',
       path: ['installmentsPaid'],
@@ -408,3 +417,186 @@ export const payInstallmentInputSchema = z.object({
   accountId: idSchema,
 });
 export type PayInstallmentInput = z.input<typeof payInstallmentInputSchema>;
+
+// ------------------------------------------------- Estado persistido (AppData)
+
+/**
+ * Schemas das ENTIDADES completas (com `id` e campos derivados), usados para validar o que vem do
+ * armazenamento antes de aceitá-lo como `AppData`. Mais frouxos que os schemas de entrada de propósito:
+ * conferem formato e tipos, não regras de texto (tamanho de nome etc.).
+ */
+const anyText = z.string();
+const entityIdList = z.array(idSchema);
+
+const accountEntitySchema = z.object({
+  id: idSchema,
+  name: anyText,
+  type: accountTypeSchema,
+  institution: anyText,
+  initialBalance: cents,
+  color: hexColor,
+  icon: anyText,
+  includeInWallet: z.boolean(),
+  archived: z.boolean(),
+});
+
+const cardEntitySchema = z.object({
+  id: idSchema,
+  nickname: anyText,
+  bank: anyText,
+  brand: cardBrandSchema,
+  last4: z.string().regex(/^\d{4}$/),
+  limit: positiveCents,
+  closingDay: dayOfMonth,
+  dueDay: dayOfMonth,
+  theme: cardThemeSchema,
+  texture: cardTextureSchema,
+});
+
+const categoryEntitySchema = z.object({
+  id: idSchema,
+  name: anyText,
+  color: hexColor,
+  icon: anyText,
+  kind: categoryKindSchema,
+  description: anyText,
+  order: z.int(),
+  archived: z.boolean(),
+});
+
+const tagEntitySchema = z.object({ id: idSchema, name: anyText, color: hexColor, categoryId: idSchema.optional() });
+
+const transactionEntitySchema = z.object({
+  id: idSchema,
+  kind: transactionKindSchema,
+  amount: positiveCents,
+  date: isoDateSchema,
+  description: anyText,
+  categoryId: idSchema,
+  tagIds: entityIdList,
+  paymentMethod: paymentMethodSchema,
+  accountId: idSchema.optional(),
+  cardId: idSchema.optional(),
+  installment: z.object({ n: z.int().min(1), total: z.int().min(1) }).optional(),
+  recurrence: recurrenceSchema.optional(),
+  status: transactionStatusSchema,
+  purchaseId: idSchema.optional(),
+  debtId: idSchema.optional(),
+  invoiceMonth: yearMonthSchema.optional(),
+});
+
+const debtEntitySchema = z.object({
+  id: idSchema,
+  name: anyText,
+  type: debtTypeSchema,
+  totalAmount: nonNegativeCents,
+  installmentAmount: positiveCents,
+  installmentsTotal: z.int().min(0),
+  installmentsPaid: z.int().min(0),
+  interestRate: z.number().optional(),
+  dueDay: dayOfMonth,
+  categoryId: idSchema,
+});
+
+const investmentEntitySchema = z.object({
+  id: idSchema,
+  name: anyText,
+  type: investmentTypeSchema,
+  institution: anyText,
+  investedAmount: nonNegativeCents,
+  currentAmount: nonNegativeCents,
+  date: isoDateSchema,
+  maturity: isoDateSchema.optional(),
+  liquidity: liquiditySchema,
+  goal: anyText.optional(),
+});
+
+const goalEntitySchema = z.object({
+  id: idSchema,
+  name: anyText,
+  targetAmount: nonNegativeCents,
+  initialAmount: nonNegativeCents,
+  deadline: isoDateSchema,
+  createdAt: isoDateSchema,
+  kind: goalKindSchema,
+  icon: anyText,
+  color: hexColor,
+  cover: anyText.optional(),
+  description: anyText,
+  fundingMode: goalFundingModeSchema,
+  monthlyContribution: positiveCents.optional(),
+  linkedInvestmentIds: entityIdList.optional(),
+  linkedDebtId: idSchema.optional(),
+  milestones: z.array(milestoneSchema),
+  priority: z.int().min(1),
+  status: goalStatusSchema,
+});
+
+const goalContributionEntitySchema = z.object({
+  id: idSchema,
+  goalId: idSchema,
+  amount: positiveCents,
+  date: isoDateSchema,
+  note: anyText.optional(),
+});
+
+const tipEntitySchema = z.object({
+  id: idSchema,
+  title: anyText,
+  body: anyText,
+  tags: z.array(anyText),
+  triggerStatus: mascotStateSchema.optional(),
+});
+
+const settingsEntitySchema = z.object({
+  theme: themePreferenceSchema,
+  monthStartDay: z.int().min(1).max(28),
+  reducedMotion: z.boolean(),
+  mascotEnabled: z.boolean(),
+  tipsFrequency: tipsFrequencySchema,
+  displayName: anyText,
+});
+
+const transferEntitySchema = z.object({
+  id: idSchema,
+  fromAccountId: idSchema,
+  toAccountId: idSchema,
+  amount: positiveCents,
+  date: isoDateSchema,
+  note: anyText.optional(),
+});
+
+const balanceAdjustmentEntitySchema = z.object({
+  id: idSchema,
+  accountId: idSchema,
+  amount: cents,
+  date: isoDateSchema,
+  note: anyText.optional(),
+});
+
+const invoicePaymentEntitySchema = z.object({
+  id: idSchema,
+  cardId: idSchema,
+  accountId: idSchema,
+  invoiceMonth: yearMonthSchema,
+  amount: positiveCents,
+  date: isoDateSchema,
+});
+
+/** Tudo que o app persiste: valida o estado inteiro antes de aceitá-lo. */
+export const appDataSchema = z.object({
+  accounts: z.array(accountEntitySchema),
+  cards: z.array(cardEntitySchema),
+  categories: z.array(categoryEntitySchema),
+  tags: z.array(tagEntitySchema),
+  transactions: z.array(transactionEntitySchema),
+  debts: z.array(debtEntitySchema),
+  investments: z.array(investmentEntitySchema),
+  goals: z.array(goalEntitySchema),
+  goalContributions: z.array(goalContributionEntitySchema),
+  tips: z.array(tipEntitySchema),
+  settings: settingsEntitySchema,
+  transfers: z.array(transferEntitySchema),
+  balanceAdjustments: z.array(balanceAdjustmentEntitySchema),
+  invoicePayments: z.array(invoicePaymentEntitySchema),
+});

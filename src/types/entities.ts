@@ -11,6 +11,7 @@
  * ACRÉSCIMOS em relação à §7.4 (necessários para cobrir o planejamento):
  * - `Transaction.purchaseId`: liga as parcelas de uma mesma compra parcelada no crédito.
  * - `Transaction.debtId`: liga a parcela mensal a uma `Debt` (financiamento/empréstimo).
+ * - `Transaction.invoiceMonth`: mês da fatura de uma compra no crédito, gravado na criação.
  * - `Goal.createdAt`: início da meta, base do "progresso linear esperado" (status da meta).
  * - `Investment.name`: nome de exibição do investimento (a §7.4 só tem tipo + instituição).
  * - `Settings.displayName`: nome do perfil (§4.10 "Perfil").
@@ -139,6 +140,12 @@ export interface Transaction {
   purchaseId?: Id | undefined;
   /** Acréscimo: parcela mensal de uma dívida. */
   debtId?: Id | undefined;
+  /**
+   * Acréscimo: mês (de fechamento) da fatura em que este lançamento de crédito cai. Gravado na criação
+   * (já considerando o número da parcela): mudar o dia de fechamento do cartão depois não reclassifica
+   * lançamentos antigos. Sem ele (dado antigo), a lib calcula pela regra atual do cartão.
+   */
+  invoiceMonth?: YearMonth | undefined;
 }
 
 // ------------------------------------------------------------------ Dívidas

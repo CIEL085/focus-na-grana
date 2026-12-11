@@ -1,13 +1,9 @@
 import { leftoverStatus, monthSummary, netWorth, projectedLeftover, walletTotal } from '@/lib/balances';
-import { addMonthsToMonth, isYearMonth } from '@/lib/dates';
+import { addMonthsToMonth } from '@/lib/dates';
 
-import { ValidationError } from '../errors';
 import type { CashFlowPoint, MonthOverview, ReportsService } from '../types';
 import { readState, run, today } from './store';
-
-function assertMonth(month: string): void {
-  if (!isYearMonth(month)) throw new ValidationError([{ path: 'month', message: 'Mês inválido (use AAAA-MM).' }]);
-}
+import { assertMonth } from './util';
 
 export function createReportsService(): ReportsService {
   return {

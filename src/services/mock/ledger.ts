@@ -3,17 +3,33 @@
  * um novo `AppData`. Mantêm o contador `installmentsPaid` da dívida em sincronia com os lançamentos.
  */
 import { effectiveStatus } from '@/lib/balances';
-import { findInvoicePayment, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
-import type { AppData, Debt, Transaction } from '@/types/entities';
+import { dueDateFor, findInvoicePayment, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
+import type { AppData, Debt, Transaction, TransactionStatus } from '@/types/entities';
 
 import { ConflictError } from '../errors';
 import { today } from './store';
 import { findById } from './util';
 
-/** Lançamento como o app deve ver: pendente com data passada vira `overdue`. */
-export function viewTransaction(tx: Transaction): Transaction {
-  const status = effectiveStatus(tx, today());
+/**
+ * Lançamento como o app deve ver. Fora do crédito, pendente com data passada vira `overdue`.
+ * No crédito o atraso é o da FATURA (venceu e não foi paga), não o da data da compra.
+ */
+export function viewTransaction(state: AppData, tx: Transaction): Transaction {
+  let status: TransactionStatus;
+  if (isCreditTransaction(tx)) {
+    status = tx.status === 'paid' ? 'paid' : creditPendingStatus(state, tx);
+  } else {
+    status = effectiveStatus(tx, today());
+  }
   return status === tx.status ? tx : { ...tx, status };
+}
+
+function creditPendingStatus(state: AppData, tx: Transaction): TransactionStatus {
+  const card = state.cards.find((c) => c.id === tx.cardId);
+  if (!card) return 'pending';
+  const month = invoiceMonthOfTransaction(tx, card);
+  if (findInvoicePayment(card.id, month, state.invoicePayments)) return 'pending';
+  return today() > dueDateFor(month, card.closingDay, card.dueDay) ? 'overdue' : 'pending';
 }
 
 /** A fatura em que este lançamento de crédito cai já foi paga? (nesse caso ele não pode mudar) */
@@ -38,6 +54,10 @@ export function markTransactionPaid(state: AppData, txId: string, accountId: str
   if (tx.status === 'paid' && tx.accountId === accountId) return state;
 
   const wasPaid = tx.status === 'paid';
+  const debt = tx.debtId === undefined ? undefined : state.debts.find((d) => d.id === tx.debtId);
+  if (!wasPaid && debt && debt.type !== 'recurring' && debt.installmentsPaid >= debt.installmentsTotal) {
+    throw new ConflictError('Esta dívida já está quitada.');
+  }
   const next: Transaction = { ...tx, status: 'paid', accountId };
   const updated = { ...state, transactions: state.transactions.map((t) => (t.id === txId ? next : t)) };
   if (wasPaid) return updated;

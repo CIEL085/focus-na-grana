@@ -19,18 +19,17 @@ export function formatBRLCompact(cents: Cents): string {
 
 /**
  * Converte texto em reais para centavos: "1.234,56" → 123456.
- * Aceita "R$", espaços e sinal. Sem vírgula, "1.234" é milhar (pt-BR) e "12.5" é decimal.
+ * Aceita "R$" só no começo (antes ou depois do sinal), espaços e um sinal.
+ * Sem vírgula, "1.234" é milhar (pt-BR) e "12.5" é decimal.
  * Devolve `null` se o texto não for um valor válido (ou tiver mais de 2 casas decimais).
  */
 export function parseBRL(text: string): Cents | null {
-  let s = text.replace(/R\$/gi, '').replace(/[\s]/g, '');
-  let negative = false;
-  if (s.startsWith('-')) {
-    negative = true;
-    s = s.slice(1);
-  } else if (s.startsWith('+')) {
-    s = s.slice(1);
-  }
+  const prefix = /^([+-]?)(?:R\$)?([+-]?)(.*)$/i.exec(text.replace(/\s/g, ''));
+  if (!prefix) return null;
+  const [, signBefore = '', signAfter = '', body = ''] = prefix;
+  if (signBefore !== '' && signAfter !== '') return null;
+  const negative = signBefore === '-' || signAfter === '-';
+  const s = body;
   if (s === '') return null;
 
   let intPart: string;

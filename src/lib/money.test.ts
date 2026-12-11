@@ -51,6 +51,16 @@ describe('parseBRL', () => {
     expect(parseBRL('R$')).toBeNull();
   });
 
+  it('só aceita "R$" no começo (antes ou depois do sinal)', () => {
+    expect(parseBRL('1R$2,34')).toBeNull();
+    expect(parseBRL('12,34R$')).toBeNull();
+    expect(parseBRL('R$R$ 10')).toBeNull();
+    expect(parseBRL('1 R$ 2,34')).toBeNull();
+    expect(parseBRL('-R$ 10,50')).toBe(-1050);
+    expect(parseBRL('R$ -10,50')).toBe(-1050);
+    expect(parseBRL('-R$ -10,50')).toBeNull();
+  });
+
   it('é inverso de formatBRL para valores comuns', () => {
     for (const cents of [0, 1, 99, 100, 123456, 99999999]) {
       expect(parseBRL(plain(formatBRL(cents)))).toBe(cents);
