@@ -56,3 +56,8 @@ usado, a data e o destino. Se uma imagem for refeita, o prompt novo entra como n
 As 14 poses geradas em 2026-12-10 foram reenquadradas pelo orquestrador para o mesmo enquadramento da `fox-idle.png`
 (personagem entre y=96 e y=929, pés na mesma linha, centralizado). O `fox-avatar.png` ocupa ~92% do quadro.
 Nenhuma pose foi redesenhada: só escala e posição.
+
+Lote de 2026-12-11 (texturas, capas de metas e boas-vindas, geradas pelo Codex): no app entram versões WebP
+(texturas 1024 px, capas 1200 px, boas-vindas 1000 px). Os PNG originais ficam fora do Git, em `.originais/`, por
+serem pesados (~37 MB). As texturas de Carbono, Oceano, Pôr do sol, Floresta e Violeta foram escurecidas no WebP
+(10% a 34%) para o texto claro do cartão ter pelo menos 4,6:1 em 99,5% dos pontos; nada foi redesenhado.

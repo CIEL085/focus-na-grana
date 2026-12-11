@@ -21,7 +21,7 @@ import {
 import { formatDate, monthLabel, todayISO } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import { ServiceError, ValidationError, type Invoice } from '@/services';
-import { useAccounts, usePayInvoice } from '@/services/queries';
+import { useAccounts, useInvoice, usePayInvoice } from '@/services/queries';
 import type { Card } from '@/types/entities';
 
 import { ResponsiveDialogContent } from './ResponsiveDialogContent';
@@ -55,7 +55,11 @@ export function PayInvoiceDialog({ card, invoice, onOpenChange }: PayInvoiceDial
 function PayForm({ card, invoice, onDone }: { card: Card; invoice: Invoice; onDone: () => void }) {
   const accounts = useAccounts();
   const pay = usePayInvoice();
+  const live = useInvoice(card.id, invoice.month);
   const today = todayISO();
+  // O valor que a pessoa está confirmando; o serviço recusa se a fatura mudou desde então.
+  const [confirmed, setConfirmed] = useState(invoice.total);
+  const [changedFrom, setChangedFrom] = useState<number | null>(null);
   const [accountId, setAccountId] = useState('');
   const [date, setDate] = useState(today);
   const [fieldErrors, setFieldErrors] = useState<{ accountId?: string; date?: string }>({});
@@ -69,16 +73,29 @@ function PayForm({ card, invoice, onDone }: { card: Card; invoice: Invoice; onDo
     }
     setFieldErrors({});
     try {
-      await pay.mutateAsync({ cardId: card.id, invoiceMonth: invoice.month, accountId, date });
+      const payment = await pay.mutateAsync({
+        cardId: card.id,
+        invoiceMonth: invoice.month,
+        accountId,
+        date,
+        expectedAmount: confirmed,
+      });
       const account = accounts.data?.find((a) => a.id === accountId);
       toast({
         tone: 'success',
         title: 'Fatura paga!',
-        description: `${formatBRL(invoice.total)} saiu de ${account?.name ?? 'sua conta'}.`,
+        description: `${formatBRL(payment.amount)} saiu de ${account?.name ?? 'sua conta'}.`,
       });
       onDone();
     } catch (error) {
-      if (error instanceof ValidationError) {
+      if (error instanceof ValidationError && error.issues.some((issue) => issue.path === 'expectedAmount')) {
+        // A fatura mudou enquanto o diálogo estava aberto: mostra o novo total e pede nova confirmação.
+        const fresh = await live.refetch();
+        if (fresh.data) {
+          setChangedFrom(confirmed);
+          setConfirmed(fresh.data.total);
+        } else setFormError(error.message);
+      } else if (error instanceof ValidationError) {
         const next: { accountId?: string; date?: string } = {};
         for (const issue of error.issues) {
           if (issue.path === 'date' || issue.path === 'accountId') next[issue.path] = issue.message;
@@ -108,7 +125,13 @@ function PayForm({ card, invoice, onDone }: { card: Card; invoice: Invoice; onDo
           {card.nickname} · vence em {formatDate(invoice.dueDate)}
         </DialogDescription>
       </DialogHeader>
-      <p className="font-display tabular text-3xl font-semibold">{formatBRL(invoice.total)}</p>
+      <p className="font-display tabular text-3xl font-semibold">{formatBRL(confirmed)}</p>
+      {changedFrom !== null ? (
+        <p role="alert" className="text-warning-text bg-warning/12 rounded-input mt-2 px-3 py-2 text-sm">
+          O total mudou de {formatBRL(changedFrom)} para {formatBRL(confirmed)} (entrou ou saiu alguma compra). Confira
+          e confirme de novo.
+        </p>
+      ) : null}
 
       <div className="mt-5 grid gap-4">
         <FormField label="Pagar com a conta" required error={fieldErrors.accountId}>
@@ -156,8 +179,8 @@ function PayForm({ card, invoice, onDone }: { card: Card; invoice: Invoice; onDo
         <DialogClose asChild>
           <Button variant="ghost">Cancelar</Button>
         </DialogClose>
-        <Button type="submit" loading={pay.isPending}>
-          Confirmar pagamento
+        <Button type="submit" loading={pay.isPending || live.isRefetching}>
+          {changedFrom !== null ? `Pagar ${formatBRL(confirmed)}` : 'Confirmar pagamento'}
         </Button>
       </DialogFooter>
     </form>

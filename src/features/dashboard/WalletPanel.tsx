@@ -7,14 +7,17 @@ import { Badge, Card, CardContent, cn, CountUp, durations, easeOut } from '@/com
 import { monthLabel } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import type { MonthOverview, Wallet } from '@/services/types';
+import type { Cents } from '@/types/entities';
 import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { comparisonRatios, LEFTOVER_META, walletPhrase } from './dashboard-view';
 
 /** Painel "Carteira × Despesas" (§4.1): o que tenho, o que devo no mês, a sobra e o patrimônio. */
 export function WalletPanel({ overview, wallet }: { overview: MonthOverview; wallet: Wallet | undefined }) {
-  const meta = LEFTOVER_META[overview.leftoverStatus];
-  const { expenses, netWorth } = overview;
+  const { expenses, netWorth, leftover, monthWallet } = overview;
+  const meta = overview.leftoverStatus === null ? null : LEFTOVER_META[overview.leftoverStatus];
+  // Mês futuro: a sobra parte da carteira projetada no início do mês, não da de hoje.
+  const projected = monthWallet !== null && monthWallet !== overview.wallet;
   const titleId = useId();
 
   return (
@@ -48,24 +51,49 @@ export function WalletPanel({ overview, wallet }: { overview: MonthOverview; wal
               </p>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <span className="text-muted flex items-center gap-2 text-sm">
-                Sobra prevista <Badge tone={meta.tone}>{meta.label}</Badge>
-              </span>
-              <CountUp
-                value={overview.leftover}
-                format={formatBRL}
-                className={cn('font-display text-2xl font-semibold lg:text-3xl', meta.text)}
-              />
-              <p className="text-muted text-xs">Carteira menos o que falta pagar no mês.</p>
-            </div>
+            {leftover !== null && meta ? (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted flex items-center gap-2 text-sm">
+                  Sobra prevista <Badge tone={meta.tone}>{meta.label}</Badge>
+                </span>
+                <CountUp
+                  value={leftover}
+                  format={formatBRL}
+                  className={cn('font-display text-2xl font-semibold lg:text-3xl', meta.text)}
+                />
+                <p className="text-muted text-xs">
+                  {projected
+                    ? 'Carteira prevista no início do mês menos o que falta pagar.'
+                    : 'Carteira menos o que falta pagar no mês.'}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted text-sm">Saldo do mês</span>
+                <CountUp
+                  value={overview.balance}
+                  format={formatBRL}
+                  className={cn(
+                    'font-display text-2xl font-semibold lg:text-3xl',
+                    overview.balance >= 0 ? 'text-success-text' : 'text-danger-text',
+                  )}
+                />
+                <p className="text-muted text-xs">Realizado: receitas menos despesas do mês.</p>
+              </div>
+            )}
           </div>
 
-          <ComparisonBars wallet={overview.wallet} toPay={expenses.toPay} barClass={meta.bar} />
+          {monthWallet !== null && meta ? (
+            <ComparisonBars wallet={monthWallet} projected={projected} toPay={expenses.toPay} barClass={meta.bar} />
+          ) : null}
 
           <div className="bg-primary/5 rounded-input flex items-center gap-3 px-3 py-2">
-            <img src={FOX_POSES[overview.leftover >= 0 ? 'happy' : 'worried']} alt="" className="size-10 shrink-0" />
-            <p className="text-sm font-medium">{walletPhrase(overview.leftover)}</p>
+            <img
+              src={FOX_POSES[(leftover ?? overview.balance) >= 0 ? 'happy' : 'worried']}
+              alt=""
+              className="size-10 shrink-0"
+            />
+            <p className="text-sm font-medium">{walletPhrase(leftover, overview.balance)}</p>
           </div>
 
           <p className="text-muted border-border flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t pt-4 text-sm">
@@ -156,18 +184,28 @@ function WalletFigure({ overview, wallet }: { overview: MonthOverview; wallet: W
   );
 }
 
-function ComparisonBars({ wallet, toPay, barClass }: { wallet: number; toPay: number; barClass: string }) {
+function ComparisonBars({
+  wallet,
+  projected,
+  toPay,
+  barClass,
+}: {
+  wallet: Cents;
+  projected: boolean;
+  toPay: Cents;
+  barClass: string;
+}) {
   const reduced = useReducedMotionEffective();
   const ratios = comparisonRatios(wallet, toPay);
   const rows = [
-    { label: 'Carteira', value: wallet, ratio: ratios.wallet, bar: 'bg-info' },
+    { label: projected ? 'Prevista' : 'Carteira', value: wallet, ratio: ratios.wallet, bar: 'bg-info' },
     { label: 'A pagar', value: toPay, ratio: ratios.toPay, bar: barClass },
   ];
   return (
     <div
       className="flex flex-col gap-2"
       role="img"
-      aria-label={`Carteira ${formatBRL(wallet)}; a pagar no mês ${formatBRL(toPay)}`}
+      aria-label={`${projected ? 'Carteira prevista' : 'Carteira'} ${formatBRL(wallet)}; a pagar no mês ${formatBRL(toPay)}`}
     >
       {rows.map((r) => (
         <div key={r.label} aria-hidden className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-xs">

@@ -9,6 +9,8 @@ const base: ScoreInput = {
   cardsLimit: 1_000_000,
   reserveMonths: 3,
   overdueCount: 1,
+  overdueInvoices: 0,
+  monthLeftover: 50_000,
   goalPaces: ['onTrack', 'behind', 'done', 'ahead'],
 };
 
@@ -21,7 +23,9 @@ describe('healthScore', () => {
     expect(points(base)).toEqual({ leftover: 15, cards: 20, reserve: 13, overdue: 7, goals: 8 });
     expect(result.score).toBe(63);
     expect(result.level).toBe('good');
-    expect(result.factors.find((f) => f.id === 'leftover')?.message).toBe('Sobram 10% das receitas do mês.');
+    const leftover = result.factors.find((f) => f.id === 'leftover');
+    expect(leftover?.label).toBe('Saldo do mês');
+    expect(leftover?.message).toBe('O saldo do mês é 10% das receitas.');
     expect(result.factors.find((f) => f.id === 'reserve')?.message).toBe(
       'A reserva cobre 3 meses de despesas (o alvo comum é 6).',
     );
@@ -36,6 +40,8 @@ describe('healthScore', () => {
       cardsLimit: 0,
       reserveMonths: 8,
       overdueCount: 0,
+      overdueInvoices: 0,
+      monthLeftover: null,
       goalPaces: ['onTrack'],
     });
     expect(result.score).toBe(100);
@@ -50,6 +56,8 @@ describe('healthScore', () => {
       cardsLimit: 1_000_000,
       reserveMonths: null,
       overdueCount: 3,
+      overdueInvoices: 0,
+      monthLeftover: null,
       goalPaces: ['behind'],
     };
     expect(points(input)).toEqual({ leftover: 0, cards: 0, reserve: 0, overdue: 0, goals: 0 });
@@ -57,6 +65,27 @@ describe('healthScore', () => {
     expect(result.score).toBe(0);
     expect(result.level).toBe('care');
     expect(result.factors[0]?.message).toBe('As despesas passaram as receitas em R$ 800,00.');
+  });
+
+  it('saldo do mês não dá nota quando a carteira não cobre as contas do mês', () => {
+    const result = healthScore({ ...base, monthBalance: 500_000, monthLeftover: -1 });
+    expect(points({ ...base, monthBalance: 500_000, monthLeftover: -1 })).toMatchObject({ leftover: 0 });
+    expect(result.factors[0]?.message).toBe('A carteira não cobre as contas do mês.');
+  });
+
+  it('contas em dia: fatura vencida pesa à parte, com o nome certo', () => {
+    const factor = (input: ScoreInput) => healthScore(input).factors.find((f) => f.id === 'overdue');
+    expect(factor({ ...base, overdueCount: 0, overdueInvoices: 1 })).toMatchObject({
+      label: 'Contas e faturas em dia',
+      points: 7,
+      message: 'Uma fatura vencida.',
+    });
+    expect(factor({ ...base, overdueCount: 2, overdueInvoices: 1 })).toMatchObject({
+      points: 0,
+      message: '2 contas atrasadas e 1 fatura vencida.',
+    });
+    expect(factor({ ...base, overdueCount: 1, overdueInvoices: 0 })?.message).toBe('Uma conta atrasada.');
+    expect(factor({ ...base, overdueCount: 0, overdueInvoices: 0 })?.message).toBe('Nenhuma conta atrasada.');
   });
 
   it('cartões: interpola entre 30% e 90%; sem metas vale metade', () => {

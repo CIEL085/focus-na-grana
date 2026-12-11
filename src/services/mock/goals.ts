@@ -8,7 +8,7 @@ import {
   monthlyNeeded,
   newlyReachedMilestones,
 } from '@/lib/goals';
-import type { AppData, Goal, GoalContribution } from '@/types/entities';
+import type { AppData, Goal, GoalContribution, IsoDate } from '@/types/entities';
 import { goalContributionInputSchema, goalInputSchema, goalUpdateSchema, type GoalInput } from '@/types/schemas';
 
 import { ConflictError, ValidationError } from '../errors';
@@ -40,6 +40,9 @@ function progressOf(state: AppData, goal: Goal): GoalProgress {
   const current = goalCurrentAmount(goal, ctx);
   const target = goalTargetAmount(goal, state.debts);
   const pace = goalStatus(goal, current, target, today());
+  const lastContributionDate = state.goalContributions
+    .filter((c) => c.goalId === goal.id)
+    .reduce<IsoDate | undefined>((last, c) => (last === undefined || c.date > last ? c.date : last), undefined);
   return {
     goal: withEffectiveStatus(goal, pace),
     current,
@@ -48,6 +51,7 @@ function progressOf(state: AppData, goal: Goal): GoalProgress {
     monthlyNeeded: monthlyNeeded(goal, current, target, today()),
     pace,
     milestonesReached: milestonesReached(goal.milestones, current, target),
+    ...(lastContributionDate !== undefined && { lastContributionDate }),
   };
 }
 

@@ -14,6 +14,7 @@ import type { LeftoverStatus, MonthSummary, NetWorth } from '@/lib/balances';
 import type { ProjectionResult, ProjectionScenario, UpcomingBill } from '@/lib/projection';
 import type {
   Account,
+  AppData,
   BalanceAdjustment,
   Card,
   Category,
@@ -130,7 +131,10 @@ export interface CardsService {
   getInvoice(cardId: string, month: YearMonth): Promise<Invoice>;
   /** Faturas com lançamentos (inclui as futuras com parcelas), da mais antiga para a mais nova. */
   listInvoices(cardId: string): Promise<Invoice[]>;
-  /** Paga a fatura (já fechada) com uma conta: é aqui que o dinheiro do crédito sai da carteira. */
+  /**
+   * Paga a fatura (já fechada) com uma conta: é aqui que o dinheiro do crédito sai da carteira.
+   * Com `expectedAmount` (o total que a pessoa confirmou), recusa com `ValidationError` se o total mudou.
+   */
   payInvoice(input: PayInvoiceInput): Promise<InvoicePayment>;
 }
 
@@ -154,6 +158,8 @@ export interface TagsService {
   update(id: string, patch: TagUpdate): Promise<Tag>;
   /** Remove a tag e a tira dos lançamentos. */
   remove(id: string): Promise<void>;
+  /** Desvincula a tag da categoria (vira tag livre). O `update` não apaga campos, por isso é separado. */
+  unlinkCategory(id: string): Promise<Tag>;
 }
 
 // ------------------------------------------------------------ lançamentos
@@ -193,6 +199,8 @@ export interface TransactionsService {
   get(id: string): Promise<Transaction>;
   /** No crédito parcelado devolve uma transação por parcela. */
   create(input: TransactionInput): Promise<Transaction[]>;
+  /** Vários de uma vez (ex.: repetição): valida todos e grava numa operação só; se um falhar, nenhum é gravado. */
+  createMany(inputs: TransactionInput[]): Promise<Transaction[]>;
   update(id: string, patch: TransactionUpdate): Promise<Transaction>;
   remove(id: string, options?: RemoveTransactionOptions): Promise<void>;
   /** Marca como paga/recebida. Crédito não usa isto: pague a fatura. A data do lançamento (vencimento) não muda. */
@@ -242,6 +250,8 @@ export interface GoalProgress {
   /** no ritmo / atrasada / adiantada / concluída. */
   pace: GoalPace;
   milestonesReached: number[];
+  /** Data do aporte mais recente (só metas `manual`/`monthly`; ausente sem aportes). */
+  lastContributionDate?: IsoDate | undefined;
 }
 
 export interface AddContributionResult {
@@ -290,14 +300,26 @@ export interface SettingsService {
   update(patch: SettingsUpdate): Promise<Settings>;
 }
 
+// -------------------------------------------------------------------- dados
+
+export interface DataService {
+  /** Cópia completa dos dados da pessoa (para exportar em JSON). */
+  exportAll(): Promise<AppData>;
+}
+
 // ---------------------------------------------------------------- relatórios
 
 export interface MonthOverview extends MonthSummary {
   /** Carteira de hoje (soma dos saldos atuais). */
   wallet: Cents;
-  /** Sobra prevista = carteira − despesas a pagar do mês. */
-  leftover: Cents;
-  leftoverStatus: LeftoverStatus;
+  /**
+   * Carteira de onde sai a sobra: a de hoje no mês atual, a projetada no início do mês (saldo da projeção no fim
+   * do mês anterior) num mês futuro. `null` em mês passado (não há o que prever) ou além do horizonte da projeção.
+   */
+  monthWallet: Cents | null;
+  /** Sobra prevista = `monthWallet` − despesas a pagar do mês (`null` junto com `monthWallet`). */
+  leftover: Cents | null;
+  leftoverStatus: LeftoverStatus | null;
   netWorth: NetWorth;
 }
 
@@ -352,4 +374,5 @@ export interface Services {
   tips: TipsService;
   settings: SettingsService;
   reports: ReportsService;
+  data: DataService;
 }

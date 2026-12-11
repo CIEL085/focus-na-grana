@@ -19,7 +19,7 @@ import {
   viewTransaction,
 } from './ledger';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, parseInput } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput } from './util';
 
 const asArray = <T>(value: T | readonly T[] | undefined): readonly T[] | undefined =>
   value === undefined ? undefined : Array.isArray(value) ? (value as readonly T[]) : [value as T];
@@ -128,6 +128,63 @@ function assertReferences(state: AppData, tx: TransactionInput): void {
   }
 }
 
+/** Valida um lançamento contra o estado e devolve o estado com ele (sem gravar). No crédito parcelado, uma por parcela. */
+function addTransaction(state: AppData, input: TransactionInput): { next: AppData; created: Transaction[] } {
+  const data = parseInput(transactionInputSchema, input);
+  assertReferences(state, data);
+
+  const count = data.installments ?? 1;
+  const isCredit = data.paymentMethod === 'credit';
+  const card = isCredit ? state.cards.find((c) => c.id === data.cardId) : undefined;
+
+  if (card) {
+    // Fatura paga é fechada: não aceita compra nova nem retroativa nela.
+    for (let i = 0; i < count; i++) {
+      const month = invoiceMonthForCard(data.date, card, i);
+      if (findInvoicePayment(card.id, month, state.invoicePayments)) {
+        throw new ConflictError(`A fatura de ${month} deste cartão já foi paga. Use uma data posterior ao fechamento.`);
+      }
+    }
+  }
+
+  const defaultStatus = isCredit
+    ? 'pending'
+    : data.date <= today() && data.accountId !== undefined
+      ? 'paid'
+      : 'pending';
+  const status = isCredit ? 'pending' : (data.status ?? defaultStatus);
+  const purchaseId = count > 1 ? newId() : undefined;
+
+  // Parcela de dívida nasce pendente e é "paga" pelo helper, que mantém o contador da dívida em dia.
+  const payAfterCreate = status === 'paid' && data.debtId !== undefined && data.accountId !== undefined;
+  const created = splitInstallments(data.amount, count).map<Transaction>((amount, index) => ({
+    id: newId(),
+    kind: data.kind,
+    amount,
+    date: data.date,
+    description: data.description,
+    categoryId: data.categoryId,
+    tagIds: data.tagIds ?? [],
+    paymentMethod: data.paymentMethod,
+    status: payAfterCreate ? 'pending' : status,
+    ...(data.accountId !== undefined && { accountId: data.accountId }),
+    ...(data.cardId !== undefined && { cardId: data.cardId }),
+    ...(count > 1 ? { installment: { n: index + 1, total: count } } : {}),
+    ...(count === 1 && data.recurrence !== undefined && { recurrence: data.recurrence }),
+    ...(purchaseId !== undefined && { purchaseId }),
+    ...(data.debtId !== undefined && { debtId: data.debtId }),
+  }));
+
+  assertDebtLink(state, data);
+  const stamped = card ? created.map((t) => withInvoiceMonth(t, card)) : created;
+  let next: AppData = { ...state, transactions: [...state.transactions, ...stamped] };
+  const first = created[0];
+  if (payAfterCreate && first && data.accountId !== undefined) {
+    next = markTransactionPaid(next, first.id, data.accountId);
+  }
+  return { next, created };
+}
+
 export function createTransactionsService(): TransactionsService {
   return {
     list: (filters = {}) =>
@@ -148,68 +205,30 @@ export function createTransactionsService(): TransactionsService {
 
     create: (input) =>
       run(() => {
-        const data = parseInput(transactionInputSchema, input);
-        const state = readState();
-        assertReferences(state, data);
-
-        const count = data.installments ?? 1;
-        const isCredit = data.paymentMethod === 'credit';
-        const card = isCredit ? state.cards.find((c) => c.id === data.cardId) : undefined;
-
-        if (card) {
-          // Fatura paga é fechada: não aceita compra nova nem retroativa nela.
-          for (let i = 0; i < count; i++) {
-            const month = invoiceMonthForCard(data.date, card, i);
-            if (findInvoicePayment(card.id, month, state.invoicePayments)) {
-              throw new ConflictError(
-                `A fatura de ${month} deste cartão já foi paga. Use uma data posterior ao fechamento.`,
-              );
-            }
-          }
-        }
-
-        const defaultStatus = isCredit
-          ? 'pending'
-          : data.date <= today() && data.accountId !== undefined
-            ? 'paid'
-            : 'pending';
-        const status = isCredit ? 'pending' : (data.status ?? defaultStatus);
-        const purchaseId = count > 1 ? newId() : undefined;
-
-        // Parcela de dívida nasce pendente e é "paga" pelo helper, que mantém o contador da dívida em dia.
-        const payAfterCreate = status === 'paid' && data.debtId !== undefined && data.accountId !== undefined;
-        const created = splitInstallments(data.amount, count).map<Transaction>((amount, index) => ({
-          id: newId(),
-          kind: data.kind,
-          amount,
-          date: data.date,
-          description: data.description,
-          categoryId: data.categoryId,
-          tagIds: data.tagIds ?? [],
-          paymentMethod: data.paymentMethod,
-          status: payAfterCreate ? 'pending' : status,
-          ...(data.accountId !== undefined && { accountId: data.accountId }),
-          ...(data.cardId !== undefined && { cardId: data.cardId }),
-          ...(count > 1 ? { installment: { n: index + 1, total: count } } : {}),
-          ...(count === 1 && data.recurrence !== undefined && { recurrence: data.recurrence }),
-          ...(purchaseId !== undefined && { purchaseId }),
-          ...(data.debtId !== undefined && { debtId: data.debtId }),
-        }));
-
-        assertDebtLink(state, data);
-        const stamped = card ? created.map((t) => withInvoiceMonth(t, card)) : created;
-        let next: AppData = { ...state, transactions: [...state.transactions, ...stamped] };
-        const first = created[0];
-        if (payAfterCreate && first && data.accountId !== undefined) {
-          next = markTransactionPaid(next, first.id, data.accountId);
-        }
+        const { next, created } = addTransaction(readState(), input);
         writeState(next);
+        return created.map((t) => viewTransaction(next, findById(next.transactions, t.id, 'Lançamento')));
+      }),
+
+    createMany: (inputs) =>
+      run(() => {
+        // Valida e aplica tudo em memória; só grava se todas passarem (uma escrita, nada pela metade).
+        let next = readState();
+        const created: Transaction[] = [];
+        for (const input of inputs) {
+          const result = addTransaction(next, input);
+          next = result.next;
+          created.push(...result.created);
+        }
+        if (created.length > 0) writeState(next);
         return created.map((t) => viewTransaction(next, findById(next.transactions, t.id, 'Lançamento')));
       }),
 
     update: (id, patch) =>
       run(() => {
-        const { status: newStatus, ...fields } = parseInput(transactionUpdateSchema, patch);
+        const { status: newStatus, accountId: newAccountId, ...rest } = parseInput(transactionUpdateSchema, patch);
+        // `null` tira a conta; ausente mantém a atual.
+        const fields = newAccountId === null ? rest : { ...rest, accountId: newAccountId };
         const state = readState();
         const current = findById(state.transactions, id, 'Lançamento');
         const wasCredit = current.paymentMethod === 'credit';
@@ -245,14 +264,16 @@ export function createTransactionsService(): TransactionsService {
           );
         }
 
-        let merged = applyPatch(current, fields);
+        const base: Transaction = newAccountId === null ? omitKey(current, 'accountId') : current;
+        let merged = applyPatch(base, fields);
         const card = merged.cardId === undefined ? undefined : state.cards.find((c) => c.id === merged.cardId);
         if (wasCredit && card && (changesDate || changesCard)) {
           merged = withInvoiceMonth(merged, card);
         }
         const mergedInput = {
           ...asInput(merged),
-          status: wasCredit ? 'pending' : current.status === 'overdue' ? 'pending' : current.status,
+          // Valida com o status que vai ficar (pago → pendente sem conta no mesmo salvamento é válido).
+          status: !wasCredit && (newStatus ?? current.status) === 'paid' ? ('paid' as const) : ('pending' as const),
         };
         parseInput(transactionInputSchema, mergedInput);
         assertReferences(state, mergedInput);

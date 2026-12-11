@@ -41,6 +41,7 @@ import { formatDate, monthLabel, todayISO } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import { ServiceError } from '@/services/errors';
 import {
+  useDebtInstallments,
   useDebts,
   useMarkPaid,
   useMarkPending,
@@ -52,7 +53,7 @@ import { usePeriod } from '@/stores/period';
 import type { Debt, Transaction, YearMonth } from '@/types/entities';
 
 import { DebtFormDialog } from './DebtFormDialog';
-import { DEBT_TYPE_LABEL, monthGrid } from './fixed-view';
+import { DEBT_TYPE_LABEL, debtRemovalSummary, monthGrid } from './fixed-view';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const DOT_TONE = {
@@ -557,8 +558,16 @@ function DebtCard({
   );
 }
 
+/** "2 parcelas vencidas (R$ 600,00) serão excluídas." */
+const removalLine = (count: number, kind: 'vencida' | 'futura', amount: number) =>
+  count === 1
+    ? `1 parcela ${kind} (${formatBRL(amount)}) será excluída.`
+    : `${count} parcelas ${kind}s (${formatBRL(amount)}) serão excluídas.`;
+
 function RemoveDebtDialog({ debt, onOpenChange }: { debt: Debt | null; onOpenChange: (open: boolean) => void }) {
   const remove = useRemoveDebt();
+  const installments = useDebtInstallments(debt?.id);
+  const summary = installments.data ? debtRemovalSummary(installments.data, todayISO()) : null;
   const [error, setError] = useState<string | null>(null);
   async function confirm() {
     if (!debt) return;
@@ -583,9 +592,25 @@ function RemoveDebtDialog({ debt, onOpenChange }: { debt: Debt | null; onOpenCha
         <DialogHeader>
           <DialogTitle>Excluir {debt?.name}?</DialogTitle>
           <DialogDescription>
-            As parcelas futuras somem; as já pagas continuam no histórico como contas fixas.
+            Somem todas as parcelas que ainda não foram pagas; as já pagas continuam no histórico como contas fixas.
           </DialogDescription>
         </DialogHeader>
+        {installments.isPending && debt ? (
+          <Skeleton className="mt-3 h-10" />
+        ) : summary ? (
+          <ul className="mt-3 grid gap-1 text-sm">
+            {summary.overdue.count > 0 ? (
+              <li className="text-danger-text">
+                {removalLine(summary.overdue.count, 'vencida', summary.overdue.amount)}
+              </li>
+            ) : null}
+            <li>
+              {summary.upcoming.count > 0
+                ? removalLine(summary.upcoming.count, 'futura', summary.upcoming.amount)
+                : 'Nenhuma parcela futura.'}
+            </li>
+          </ul>
+        ) : null}
         {error ? (
           <p role="alert" className="text-danger-text bg-danger/12 rounded-input mt-3 px-3 py-2 text-sm">
             {error}

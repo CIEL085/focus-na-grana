@@ -492,6 +492,8 @@ describe('metas', () => {
     expect(done.newMilestones).toContain(100);
     expect(done.goal.goal.status).toBe('done');
     expect(done.goal.pace).toBe('done');
+    // A data do aporte que concluiu a meta é a base da janela de comemoração do Fox
+    expect(done.goal.lastContributionDate).toBe(TODAY);
     await expect(svc.goals.addContribution({ goalId: GOAL.trip, amount: 100 })).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -596,6 +598,22 @@ describe('categorias, tags, configurações e relatórios', () => {
     expect(state.accounts.reduce((s, a) => s + accountBalance(a, state), 0)).toBe(overview.wallet);
   });
 
+  it('sobra: mês passado não tem; mês futuro parte da carteira projetada no início dele', async () => {
+    const past = await svc.reports.monthOverview('2026-06');
+    expect(past.leftover).toBeNull();
+    expect(past.leftoverStatus).toBeNull();
+    expect(past.monthWallet).toBeNull();
+
+    const current = await svc.reports.monthOverview('2026-12');
+    expect(current.monthWallet).toBe(current.wallet);
+
+    const feb = await svc.reports.monthOverview('2027-02');
+    const projection = await svc.reports.projection(2);
+    const endOfJanuary = projection.points[1]?.balance;
+    expect(feb.monthWallet).toBe(endOfJanuary);
+    expect(feb.leftover).toBe((endOfJanuary ?? 0) - feb.expenses.toPay);
+  });
+
   it('fluxo de caixa: 6 meses em ordem, terminando no mês pedido', async () => {
     const flow = await svc.reports.cashFlow('2026-12', 6);
     expect(flow.map((p) => p.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
@@ -613,5 +631,26 @@ describe('categorias, tags, configurações e relatórios', () => {
 
   it('mês inválido nos relatórios é recusado', async () => {
     await expect(svc.reports.monthOverview('dezembro')).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe('Etapa 4: desvincular tag e exportar dados', () => {
+  it('unlinkCategory transforma a tag vinculada em livre e persiste', async () => {
+    const before = (await svc.tags.list()).find((t) => t.id === TAG.ifood);
+    expect(before?.categoryId).toBe(CAT.alimentacao);
+    const tag = await svc.tags.unlinkCategory(TAG.ifood);
+    expect('categoryId' in tag).toBe(false);
+    const after = (await svc.tags.list()).find((t) => t.id === TAG.ifood);
+    expect(after?.categoryId).toBeUndefined();
+    await expect(svc.tags.unlinkCategory('nao-existe')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('exportAll devolve uma cópia completa do estado', async () => {
+    const data = await svc.data.exportAll();
+    expect(data.categories.length).toBeGreaterThan(0);
+    expect(data.transactions.length).toBeGreaterThan(0);
+    expect(data.settings.displayName).toBeTypeOf('string');
+    data.categories.length = 0; // mexer na cópia não muda o estado
+    expect((await svc.data.exportAll()).categories.length).toBeGreaterThan(0);
   });
 });
