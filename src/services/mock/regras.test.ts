@@ -684,6 +684,28 @@ describe('armazenamento', () => {
     expect(parcels).toHaveLength(3);
   });
 
+  it('regra nova não desloca parcelas de compras de ciclos anteriores: elas seguem uma por fatura', async () => {
+    const card = await newCard({ closingDay: 25, dueDay: 5 });
+    // 20/10 < 25/10: parcelas em out, nov e dez
+    await svc.transactions.create({
+      ...expenseBase,
+      amount: 9_000,
+      date: '2026-10-20',
+      paymentMethod: 'credit',
+      cardId: card.id,
+      installments: 3,
+    });
+    await svc.cards.update(card.id, { closingDay: 15 }); // vale já para a fatura aberta (dez)
+    const months = readState()
+      .transactions.filter((t) => t.cardId === card.id)
+      .map((t) => [t.installment?.n, t.invoiceMonth]);
+    expect(months).toEqual([
+      [1, '2026-10'],
+      [2, '2026-11'],
+      [3, '2026-12'],
+    ]);
+  });
+
   it('o que o serviço devolve é cópia: mexer no resultado não altera o estado', async () => {
     const cards = await svc.cards.list();
     cards.pop();
