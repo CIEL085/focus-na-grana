@@ -27,7 +27,10 @@ export function Tabs({ value, defaultValue = '', onValueChange, ...props }: Tabs
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
-      className={cn('border-border flex max-w-full items-center gap-1 overflow-x-auto border-b', className)}
+      className={cn(
+        'border-border flex max-w-full items-center gap-1 overflow-x-auto overflow-y-hidden border-b',
+        className,
+      )}
       {...props}
     />
   );
@@ -43,6 +46,8 @@ export function TabsTrigger({ className, children, value, ...props }: ComponentP
         'text-muted relative -mb-px flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap',
         'hover:text-primary transition-colors duration-150 data-[state=active]:text-primary',
         'disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4',
+        // a lista corta o que passa da borda: o anel de foco fica por dentro da aba
+        'focus-visible:-outline-offset-2',
         className,
       )}
       {...props}
