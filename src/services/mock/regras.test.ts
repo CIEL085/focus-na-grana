@@ -113,11 +113,11 @@ describe('faturas: ciclo, pagamento e status', () => {
     const [tx] = await svc.transactions.create({
       ...expenseBase,
       amount: 5_000,
-      date: '2026-12-04', // com fechamento no dia 3, já cai na fatura seguinte
+      date: '2027-01-04', // com fechamento no dia 3 (vale da fatura de jan), cai em fev; pela regra velha cairia em jan
       paymentMethod: 'credit',
       cardId: card.id,
     });
-    expect(tx?.invoiceMonth).toBe('2027-01');
+    expect(tx?.invoiceMonth).toBe('2027-02');
   });
 
   it('pagamento de fatura: data futura ou anterior ao fechamento é recusada', async () => {
@@ -234,6 +234,74 @@ describe('compra parcelada: edição e validação', () => {
     );
     const stored = readState().transactions.filter((t) => t.purchaseId === created[0]?.purchaseId);
     expect(stored.map((t) => t.date)).toEqual(['2026-12-04', '2026-12-04']);
+  });
+
+  it('mudar o fechamento vale só do próximo ciclo: fatura fechada e não paga mantém fechamento, vencimento e status', async () => {
+    const card = await newCard({ closingDay: 5, dueDay: 12 });
+    const before = (await svc.reports.monthOverview('2026-12')).invoices.toPay;
+    await svc.transactions.create({
+      ...expenseBase,
+      amount: 10_000,
+      date: '2026-12-04',
+      paymentMethod: 'credit',
+      cardId: card.id,
+    });
+    await svc.cards.update(card.id, { closingDay: 20 }); // hoje é 10/12
+
+    const dec = await svc.cards.getInvoice(card.id, '2026-12');
+    expect(dec.closingDate).toBe('2026-12-05');
+    expect(dec.dueDate).toBe('2026-12-12');
+    expect(dec.status).toBe('closed');
+    expect((await svc.reports.monthOverview('2026-12')).invoices.toPay).toBe(before + 10_000);
+    // A fatura seguinte já usa o novo fechamento.
+    expect((await svc.cards.getInvoice(card.id, '2027-01')).closingDate).toBe('2027-01-20');
+    await expect(
+      svc.cards.payInvoice({ cardId: card.id, invoiceMonth: '2026-12', accountId: ACC.checking }),
+    ).resolves.toMatchObject({ amount: 10_000 });
+  });
+
+  it('mudar o vencimento também só vale do próximo ciclo', async () => {
+    const card = await newCard({ closingDay: 5, dueDay: 12 });
+    await svc.cards.update(card.id, { dueDay: 25 });
+    expect((await svc.cards.getInvoice(card.id, '2026-12')).dueDate).toBe('2026-12-12');
+    expect((await svc.cards.getInvoice(card.id, '2027-01')).dueDate).toBe('2027-01-25');
+  });
+
+  it('fechamento novo que ainda não passou vale já para a fatura aberta', async () => {
+    const card = await newCard({ closingDay: 25 }); // aberta hoje: dez, fecha 25/12
+    await svc.cards.update(card.id, { closingDay: 28 });
+    expect((await svc.cards.getInvoice(card.id, '2026-12')).closingDate).toBe('2026-12-28');
+    await svc.cards.update(card.id, { closingDay: 5 }); // 05/12 já passou: dez mantém 28
+    expect((await svc.cards.getInvoice(card.id, '2026-12')).closingDate).toBe('2026-12-28');
+    expect((await svc.cards.getInvoice(card.id, '2027-01')).closingDate).toBe('2027-01-05');
+  });
+
+  it('renomear mandando a mesma data não move a compra nem refaz a fatura', async () => {
+    const card = await newCard({ closingDay: 5 });
+    const [tx] = await svc.transactions.create({
+      ...expenseBase,
+      amount: 5_000,
+      date: '2026-12-04',
+      paymentMethod: 'credit',
+      cardId: card.id,
+    });
+    await svc.cards.update(card.id, { closingDay: 2 }); // dez fechada: a regra nova só vale de jan
+    // data igual + cartão igual: sem mudança real, mês gravado intacto (sem a correção virava 2027-01)
+    const renamed = await svc.transactions.update(tx?.id ?? '', {
+      description: 'Outro nome',
+      date: '2026-12-04',
+      cardId: card.id,
+    });
+    expect(renamed.invoiceMonth).toBe('2026-12');
+  });
+
+  it('renomear a 2ª parcela mandando a mesma data é aceito mesmo com a 1ª parcela em fatura paga', async () => {
+    const card = await newCard({ closingDay: 5 });
+    const created = await purchase(card.id);
+    await svc.cards.payInvoice({ cardId: card.id, invoiceMonth: '2026-12', accountId: ACC.checking });
+    const second = created[1];
+    const renamed = await svc.transactions.update(second?.id ?? '', { description: 'Nome novo', date: second?.date });
+    expect(renamed.description).toBe('Nome novo');
   });
 
   it('renomear parcela pendente não reescreve a descrição da parcela de fatura já paga', async () => {
@@ -544,6 +612,38 @@ describe('armazenamento', () => {
     expect(overview.month).toBe('2026-12');
     expect(appDataSchema.safeParse(readState()).success).toBe(true);
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('dado v1 (sem invoiceMonth, parcela de 0 centavos) é migrado: nada vai para o backup e só o registro ruim cai', async () => {
+    await svc.accounts.list();
+    const saved = JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as {
+      data: {
+        transactions: { id: string; cardId?: string; paymentMethod: string; invoiceMonth?: string; amount: number }[];
+      };
+    };
+    const txs = saved.data.transactions;
+    const credit = txs.find((t) => t.paymentMethod === 'credit' && t.invoiceMonth !== undefined);
+    const stamped = credit?.invoiceMonth;
+    if (credit) delete credit.invoiceMonth;
+    txs.push({ ...(credit as object), id: 'zero', amount: 0 } as (typeof txs)[number]);
+    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 1, data: saved.data }));
+    configureMock({ latencyMs: 0, storage, today: () => TODAY });
+
+    const state = readState();
+    expect(state.transactions.some((t) => t.id === 'zero')).toBe(false);
+    expect(state.transactions.find((t) => t.id === credit?.id)?.invoiceMonth).toBe(stamped);
+    expect(state.transactions).toHaveLength(txs.length - 1);
+    expect(storage.map.has(`${STORAGE_KEY}-corrompido`)).toBe(false);
+    expect((JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as { version: number }).version).toBe(2);
+  });
+
+  it('estado inválido tem o texto original guardado em outra chave antes do seed', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const bad = JSON.stringify({ version: 2, data: { transactions: [null] } });
+    storage.map.set(STORAGE_KEY, bad);
+    configureMock({ latencyMs: 0, storage, today: () => TODAY });
+    expect((await svc.accounts.list()).length).toBe(3);
+    expect(storage.map.get(`${STORAGE_KEY}-corrompido`)).toBe(bad);
   });
 
   it('o que o serviço devolve é cópia: mexer no resultado não altera o estado', async () => {

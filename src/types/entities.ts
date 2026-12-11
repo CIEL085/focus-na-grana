@@ -60,6 +60,13 @@ export type CardTexture =
   | 'gradient-forest'
   | 'gradient-violet';
 
+/** Regra de fechamento/vencimento do cartão, valendo da fatura `fromInvoiceMonth` em diante. */
+export interface CardRule {
+  fromInvoiceMonth: YearMonth;
+  closingDay: number;
+  dueDay: number;
+}
+
 /** Cartão de crédito. Guarda SÓ os 4 últimos dígitos (nunca número completo, CVV ou validade). */
 export interface Card {
   id: Id;
@@ -73,6 +80,12 @@ export interface Card {
   closingDay: number;
   /** Dia do vencimento da fatura (1–31). */
   dueDay: number;
+  /**
+   * Histórico de regras (ordem cronológica). Mudar fechamento/vencimento vale a partir do próximo ciclo: faturas
+   * anteriores mantêm a regra de então. `closingDay`/`dueDay` acima são sempre a regra mais recente.
+   * Ausente = sempre valeu `closingDay`/`dueDay`.
+   */
+  rules?: CardRule[] | undefined;
   theme: CardTheme;
   texture: CardTexture;
 }

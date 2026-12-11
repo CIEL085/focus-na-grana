@@ -22,7 +22,7 @@ import type {
 } from '@/types/entities';
 
 import { addMonthsToMonth, monthOf, todayISO } from './dates';
-import { dueDateFor, findInvoicePayment, invoiceTotal } from './invoices';
+import { dueDateOf, findInvoicePayment, invoiceTotal } from './invoices';
 
 export type LedgerData = Pick<AppData, 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments'>;
 
@@ -138,7 +138,7 @@ export function monthSummary(month: YearMonth, data: SummaryData, today: IsoDate
   // A fatura que vence em `month` fechou em `month` (dueDay > closingDay) ou no mês anterior.
   for (const card of data.cards) {
     for (const invoiceMonth of [addMonthsToMonth(month, -1), month]) {
-      if (monthOf(dueDateFor(invoiceMonth, card.closingDay, card.dueDay)) !== month) continue;
+      if (monthOf(dueDateOf(card, invoiceMonth)) !== month) continue;
       const total = invoiceTotal(card, invoiceMonth, data.transactions);
       if (total === 0) continue;
       if (findInvoicePayment(card.id, invoiceMonth, data.invoicePayments)) invoices.paid += total;

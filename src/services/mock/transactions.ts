@@ -1,5 +1,5 @@
 import { monthOf } from '@/lib/dates';
-import { findInvoicePayment, invoiceMonthFor, withInvoiceMonth } from '@/lib/invoices';
+import { findInvoicePayment, invoiceMonthForCard, withInvoiceMonth } from '@/lib/invoices';
 import { formatBRL, splitInstallments } from '@/lib/money';
 import type { AppData, Transaction } from '@/types/entities';
 import {
@@ -159,7 +159,7 @@ export function createTransactionsService(): TransactionsService {
         if (card) {
           // Fatura paga é fechada: não aceita compra nova nem retroativa nela.
           for (let i = 0; i < count; i++) {
-            const month = invoiceMonthFor(data.date, card.closingDay, i);
+            const month = invoiceMonthForCard(data.date, card, i);
             if (findInvoicePayment(card.id, month, state.invoicePayments)) {
               throw new ConflictError(
                 `A fatura de ${month} deste cartão já foi paga. Use uma data posterior ao fechamento.`,
@@ -235,7 +235,10 @@ export function createTransactionsService(): TransactionsService {
             ? []
             : state.transactions.filter((t) => t.purchaseId === current.purchaseId && t.id !== id);
         // Data e cartão valem para a compra inteira: não dá para mover só uma parcela nem mexer em parcela já paga.
-        const movesPurchase = siblings.length > 0 && (fields.date !== undefined || fields.cardId !== undefined);
+        // Só conta mudança real: mandar a mesma data/cartão de volta (ex.: formulário de renomear) não move nada.
+        const changesDate = fields.date !== undefined && fields.date !== current.date;
+        const changesCard = fields.cardId !== undefined && fields.cardId !== current.cardId;
+        const movesPurchase = siblings.length > 0 && (changesDate || changesCard);
         if (movesPurchase && siblings.some((t) => isInPaidInvoice(state, t))) {
           throw new ConflictError(
             'Há parcelas desta compra em fatura já paga: a data e o cartão da compra não podem mudar.',
@@ -244,7 +247,7 @@ export function createTransactionsService(): TransactionsService {
 
         let merged = applyPatch(current, fields);
         const card = merged.cardId === undefined ? undefined : state.cards.find((c) => c.id === merged.cardId);
-        if (wasCredit && card && (fields.date !== undefined || fields.cardId !== undefined)) {
+        if (wasCredit && card && (changesDate || changesCard)) {
           merged = withInvoiceMonth(merged, card);
         }
         const mergedInput = {

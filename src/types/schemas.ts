@@ -449,6 +449,9 @@ const cardEntitySchema = z.object({
   limit: positiveCents,
   closingDay: dayOfMonth,
   dueDay: dayOfMonth,
+  rules: z
+    .array(z.object({ fromInvoiceMonth: yearMonthSchema, closingDay: dayOfMonth, dueDay: dayOfMonth }))
+    .optional(),
   theme: cardThemeSchema,
   texture: cardTextureSchema,
 });

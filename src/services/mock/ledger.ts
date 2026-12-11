@@ -3,7 +3,7 @@
  * um novo `AppData`. Mantêm o contador `installmentsPaid` da dívida em sincronia com os lançamentos.
  */
 import { effectiveStatus } from '@/lib/balances';
-import { dueDateFor, findInvoicePayment, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
+import { dueDateOf, findInvoicePayment, invoiceMonthOfTransaction, isCreditTransaction } from '@/lib/invoices';
 import type { AppData, Debt, Transaction, TransactionStatus } from '@/types/entities';
 
 import { ConflictError } from '../errors';
@@ -29,7 +29,7 @@ function creditPendingStatus(state: AppData, tx: Transaction): TransactionStatus
   if (!card) return 'pending';
   const month = invoiceMonthOfTransaction(tx, card);
   if (findInvoicePayment(card.id, month, state.invoicePayments)) return 'pending';
-  return today() > dueDateFor(month, card.closingDay, card.dueDay) ? 'overdue' : 'pending';
+  return today() > dueDateOf(card, month) ? 'overdue' : 'pending';
 }
 
 /** A fatura em que este lançamento de crédito cai já foi paga? (nesse caso ele não pode mudar) */

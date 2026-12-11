@@ -1,13 +1,14 @@
 import {
   cardUsedLimit,
-  closingDateFor,
-  dueDateFor,
+  closingDateOf,
+  dueDateOf,
   findInvoicePayment,
   invoiceMonthOfTransaction,
   invoiceStatus,
   invoiceTotal,
   invoiceTransactions,
   isCreditTransaction,
+  withNewCardRule,
 } from '@/lib/invoices';
 import type { AppData, Card, InvoicePayment, YearMonth } from '@/types/entities';
 import { cardInputSchema, cardUpdateSchema, payInvoiceInputSchema } from '@/types/schemas';
@@ -26,8 +27,8 @@ function buildInvoice(state: AppData, card: Card, month: YearMonth): Invoice {
   return {
     cardId: card.id,
     month,
-    closingDate: closingDateFor(month, card.closingDay),
-    dueDate: dueDateFor(month, card.closingDay, card.dueDay),
+    closingDate: closingDateOf(card, month),
+    dueDate: dueDateOf(card, month),
     status: invoiceStatus(card, month, state.invoicePayments, today(), total),
     total,
     transactions,
@@ -54,7 +55,11 @@ export function createCardsService(): CardsService {
       run(() => {
         const data = parseInput(cardUpdateSchema, patch);
         const state = readState();
-        const next = applyPatch(findById(state.cards, id, 'Cartão'), data);
+        const current = findById(state.cards, id, 'Cartão');
+        const next = applyPatch(
+          withNewCardRule(current, data.closingDay ?? current.closingDay, data.dueDay ?? current.dueDay, today()),
+          data,
+        );
         writeState({ ...state, cards: replaceById(state.cards, next) });
         return next;
       }),
