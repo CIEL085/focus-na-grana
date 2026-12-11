@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { LedgerData } from '@/lib/balances';
+
 import { services } from '../index';
 import type { ListOptions } from '../types';
 import type { AccountInput, AccountUpdate, BalanceAdjustInput, TransferInput } from '@/types/schemas';
@@ -91,5 +93,26 @@ export function useTransfer() {
   return useMutation({
     mutationFn: (input: TransferInput) => services.accounts.transfer(input),
     onSuccess: () => invalidateMoney(queryClient),
+  });
+}
+
+/**
+ * Movimentos que mexem nos saldos (lançamentos pagos, transferências, ajustes e pagamentos de fatura), no formato
+ * `LedgerData` da lib: base da evolução da carteira no mês. Fica sob `accounts` para `invalidateMoney` renovar.
+ */
+export function useWalletLedger() {
+  return useQuery({
+    queryKey: [...queryKeys.accounts.all, 'ledger'] as const,
+    queryFn: async (): Promise<LedgerData> => {
+      const [transactions, transfers, balanceAdjustments, cards] = await Promise.all([
+        services.transactions.list({ status: 'paid' }),
+        services.accounts.listTransfers(),
+        services.accounts.listAdjustments(),
+        services.cards.list(),
+      ]);
+      const invoices = await Promise.all(cards.map((card) => services.cards.listInvoices(card.id)));
+      const invoicePayments = invoices.flat().flatMap((invoice) => (invoice.payment ? [invoice.payment] : []));
+      return { transactions, transfers, balanceAdjustments, invoicePayments };
+    },
   });
 }
