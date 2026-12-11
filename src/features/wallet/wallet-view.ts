@@ -29,8 +29,34 @@ export interface WalletPoint {
 }
 
 /**
+ * Movimentos das contas que estão na carteira hoje (`includeInWallet` e não arquivadas), pelos mesmos eventos do
+ * saldo (`accountBalanceEvents`), na data do lançamento. O modelo não guarda a data efetiva do pagamento: o que já
+ * está pago com data futura conta hoje, como no saldo atual.
+ */
+function walletEvents(accounts: readonly Account[], ledger: LedgerData, today: IsoDate) {
+  return accounts
+    .filter((a) => a.includeInWallet && !a.archived)
+    .flatMap((a) => [{ date: '', delta: a.initialBalance }, ...accountBalanceEvents(a.id, ledger)])
+    .map((e) => (e.date > today ? { ...e, date: today } : e))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Saldo de abertura do mês: total da carteira ao fim do dia anterior ao dia 1º. */
+export function walletOpening(
+  accounts: readonly Account[],
+  ledger: LedgerData,
+  month: YearMonth,
+  today: IsoDate,
+): Cents {
+  const first = dateInMonth(month, 1);
+  return walletEvents(accounts, ledger, today)
+    .filter((e) => e.date < first)
+    .reduce((sum, e) => sum + e.delta, 0);
+}
+
+/**
  * Total da carteira ao fim de cada dia do mês (até hoje, se for o mês corrente; mês futuro não tem pontos).
- * Entram as contas que estão na carteira hoje (`includeInWallet` e não arquivadas).
+ * No mês corrente o último ponto é o total de hoje.
  */
 export function walletSeries(
   accounts: readonly Account[],
@@ -40,10 +66,7 @@ export function walletSeries(
 ): WalletPoint[] {
   if (month > monthOf(today)) return [];
   const lastDay = month === monthOf(today) ? Number(today.slice(8, 10)) : daysInMonth(month);
-  const events = accounts
-    .filter((a) => a.includeInWallet && !a.archived)
-    .flatMap((a) => [{ date: '', delta: a.initialBalance }, ...accountBalanceEvents(a.id, ledger)])
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const events = walletEvents(accounts, ledger, today);
 
   const points: WalletPoint[] = [];
   let total = 0;

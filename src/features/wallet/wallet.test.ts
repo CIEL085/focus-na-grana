@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { LedgerData } from '@/lib/balances';
+import { walletTotal, type LedgerData } from '@/lib/balances';
 import type { Account, Transaction } from '@/types/entities';
 
-import { validateAccountForm, walletSeries } from './wallet-view';
+import { validateAccountForm, walletOpening, walletSeries } from './wallet-view';
 
 const account = (id: string, patch: Partial<Account> = {}): Account => ({
   id,
@@ -55,6 +55,32 @@ const ledger: LedgerData = {
     { id: 'p', cardId: 'k', accountId: 'a', invoiceMonth: '2026-11', amount: 6000, date: '2026-12-03' },
   ],
 };
+
+describe('evolução na mesma linha do tempo do saldo', () => {
+  const empty: LedgerData = { transactions: [], transfers: [], balanceAdjustments: [], invoicePayments: [] };
+
+  it('o último ponto do mês atual bate com o total da carteira (lançamento pago com data futura entra hoje)', () => {
+    const ledgerFuture: LedgerData = { ...empty, transactions: [tx({ amount: 2500, date: '2026-12-20' })] };
+    const accounts = [account('a')];
+    const series = walletSeries(accounts, ledgerFuture, '2026-12', '2026-12-03');
+    expect(series.at(-1)?.total).toBe(walletTotal(accounts, ledgerFuture));
+  });
+
+  it('a variação do mês parte do saldo de abertura (o movimento do dia 1º conta)', () => {
+    const ledgerDay1: LedgerData = {
+      ...empty,
+      transactions: [
+        tx({ kind: 'income', amount: 10_000, date: '2026-12-01' }),
+        tx({ kind: 'income', amount: 2_000, date: '2026-12-02' }),
+      ],
+    };
+    const accounts = [account('a')];
+    const opening = walletOpening(accounts, ledgerDay1, '2026-12', '2026-12-02');
+    const last = walletSeries(accounts, ledgerDay1, '2026-12', '2026-12-02').at(-1)?.total ?? 0;
+    expect(opening).toBe(10_000);
+    expect(last - opening).toBe(12_000);
+  });
+});
 
 describe('walletSeries', () => {
   it('total ao fim de cada dia até hoje, só com o que mexe no saldo', () => {
