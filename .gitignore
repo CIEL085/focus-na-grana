@@ -38,3 +38,6 @@ supabase/.temp/
 
 # Exports do N8N com credenciais (Fase 2)
 n8n/**/credentials*.json
+
+# Originais em PNG das imagens do Codex (pesados); no app vão as versões WebP
+.originais/

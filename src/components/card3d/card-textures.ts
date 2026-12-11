@@ -9,6 +9,14 @@
  * claro (tinta clara) ou mais escuro (tinta escura) do fundo; o valor ao lado de cada uma é esse pior caso.
  */
 import focusOrange from '@/assets/cards/texture-laranja-focus.webp';
+import textureBlack from '@/assets/cards/texture-black.webp';
+import textureBrushedMetal from '@/assets/cards/texture-brushed-metal.webp';
+import textureCarbon from '@/assets/cards/texture-carbon.webp';
+import textureHolographic from '@/assets/cards/texture-holographic.webp';
+import textureOcean from '@/assets/cards/texture-gradient-ocean.webp';
+import textureSunset from '@/assets/cards/texture-gradient-sunset.webp';
+import textureForest from '@/assets/cards/texture-gradient-forest.webp';
+import textureViolet from '@/assets/cards/texture-gradient-violet.webp';
 import type { CardBrand, CardTexture, CardTheme } from '@/types/entities';
 
 export type CardInk = 'light' | 'dark';
@@ -21,6 +29,10 @@ export interface CardTextureArt {
   ink: CardInk;
 }
 
+/**
+ * As imagens do Codex foram ajustadas no WebP (escurecidas/clareadas) para o texto ficar com pelo menos 4,6:1 em
+ * 99,5% dos pontos da textura; o gradiente CSS fica por baixo enquanto a imagem carrega.
+ */
 export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
   // Laranja #F4511E no ponto mais claro × tinta #140703: 6,1:1
   'focus-orange': { label: 'Laranja Focus', background: '#f4511e', image: focusOrange, ink: 'dark' },
@@ -28,6 +40,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
   black: {
     label: 'Black',
     background: 'radial-gradient(120% 90% at 15% 10%, #2a2a2a 0%, #121212 55%, #050505 100%)',
+    image: textureBlack,
     ink: 'light',
   },
   // #d6dbe0 (mais claro) × #141414: 13,4:1
@@ -37,6 +50,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
       'repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, rgb(0 0 0 / 0.04) 1px 3px)',
       'linear-gradient(135deg, #d6dbe0 0%, #b4bac2 40%, #c9ced4 60%, #9aa1aa 100%)',
     ].join(', '),
+    image: textureBrushedMetal,
     ink: 'dark',
   },
   // #333333 × #f5f5f5: 11,0:1
@@ -47,6 +61,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
       'repeating-linear-gradient(45deg, #1c1c1c 0 6px, #262626 6px 12px)',
       'repeating-linear-gradient(-45deg, #333333 0 6px, #161616 6px 12px)',
     ].join(', '),
+    image: textureCarbon,
     ink: 'light',
   },
   // #b9c2ff (mais escuro) × #111111: 11,2:1
@@ -56,30 +71,35 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
       'linear-gradient(115deg, rgb(255 255 255 / 0.35) 0%, transparent 40%, rgb(255 255 255 / 0.25) 70%, transparent 100%)',
       'linear-gradient(135deg, #ffd6f0 0%, #d4f5ff 30%, #e6dcff 55%, #fff3c4 80%, #b9c2ff 100%)',
     ].join(', '),
+    image: textureHolographic,
     ink: 'dark',
   },
   // #0f766e (mais claro) × #ffffff: 5,5:1
   'gradient-ocean': {
     label: 'Oceano',
     background: 'linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 45%, #0f766e 100%)',
+    image: textureOcean,
     ink: 'light',
   },
   // #be123c (mais claro) × #ffffff: 6,2:1
   'gradient-sunset': {
     label: 'Pôr do sol',
     background: 'linear-gradient(135deg, #9a3412 0%, #be123c 55%, #6b21a8 100%)',
+    image: textureSunset,
     ink: 'light',
   },
   // #15803d (mais claro) × #ffffff: 5,0:1
   'gradient-forest': {
     label: 'Floresta',
     background: 'linear-gradient(135deg, #14532d 0%, #15803d 55%, #065f46 100%)',
+    image: textureForest,
     ink: 'light',
   },
   // #7c3aed (mais claro) × #ffffff: 5,7:1
   'gradient-violet': {
     label: 'Violeta',
     background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #7c3aed 100%)',
+    image: textureViolet,
     ink: 'light',
   },
 };
