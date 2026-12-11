@@ -4,7 +4,7 @@ import { categoryInputSchema, categoryUpdateSchema, tagInputSchema, tagUpdateSch
 import { ValidationError } from '../errors';
 import type { CategoriesService, TagsService } from '../types';
 import { readState, run, writeState } from './store';
-import { applyPatch, findById, newId, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from './util';
 
 const byOrder = (a: Category, b: Category): number => a.order - b.order || a.name.localeCompare(b.name, 'pt-BR');
 
@@ -128,6 +128,14 @@ export function createTagsService(): TagsService {
             t.tagIds.includes(id) ? { ...t, tagIds: t.tagIds.filter((x) => x !== id) } : t,
           ),
         });
+      }),
+
+    unlinkCategory: (id) =>
+      run(() => {
+        const state = readState();
+        const next: Tag = omitKey(findById(state.tags, id, 'Tag'), 'categoryId');
+        writeState({ ...state, tags: replaceById(state.tags, next) });
+        return next;
       }),
   };
 }

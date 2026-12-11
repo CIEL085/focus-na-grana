@@ -615,3 +615,24 @@ describe('categorias, tags, configurações e relatórios', () => {
     await expect(svc.reports.monthOverview('dezembro')).rejects.toBeInstanceOf(ValidationError);
   });
 });
+
+describe('Etapa 4: desvincular tag e exportar dados', () => {
+  it('unlinkCategory transforma a tag vinculada em livre e persiste', async () => {
+    const before = (await svc.tags.list()).find((t) => t.id === TAG.ifood);
+    expect(before?.categoryId).toBe(CAT.alimentacao);
+    const tag = await svc.tags.unlinkCategory(TAG.ifood);
+    expect('categoryId' in tag).toBe(false);
+    const after = (await svc.tags.list()).find((t) => t.id === TAG.ifood);
+    expect(after?.categoryId).toBeUndefined();
+    await expect(svc.tags.unlinkCategory('nao-existe')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('exportAll devolve uma cópia completa do estado', async () => {
+    const data = await svc.data.exportAll();
+    expect(data.categories.length).toBeGreaterThan(0);
+    expect(data.transactions.length).toBeGreaterThan(0);
+    expect(data.settings.displayName).toBeTypeOf('string');
+    data.categories.length = 0; // mexer na cópia não muda o estado
+    expect((await svc.data.exportAll()).categories.length).toBeGreaterThan(0);
+  });
+});
