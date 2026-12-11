@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Account, Card, Debt, Goal, Transaction } from '@/types/entities';
 
-import { expenseTotalsByCategory, projectBalance, upcomingBills, type ProjectionData } from './projection';
+import { expenseTotalsByCategory, movesWallet, projectBalance, upcomingBills, type ProjectionData } from './projection';
 
 const TODAY = '2026-12-10';
 
@@ -364,6 +364,20 @@ describe('projectBalance: regras de caixa', () => {
     };
     const goalContributions = [{ id: 'c', goalId: 'paid', amount: 40_000, date: '2026-12-05' }];
     expect(expensesOf({ goals: [goal], goalContributions })).toEqual([0, 40_000, 40_000]);
+  });
+});
+
+describe('movesWallet', () => {
+  it('crédito e contas da carteira contam; conta fora da carteira ou arquivada não', () => {
+    const inWallet = movesWallet([
+      account(0),
+      { ...account(0), id: 'vale', includeInWallet: false },
+      { ...account(0), id: 'velha', archived: true },
+    ]);
+    expect(inWallet(tx({ id: '1', amount: 1, date: '2026-12-01' }))).toBe(true);
+    expect(inWallet(credit({ id: '2', amount: 1, date: '2026-12-01' }))).toBe(true);
+    expect(inWallet(tx({ id: '3', amount: 1, date: '2026-12-01', accountId: 'vale' }))).toBe(false);
+    expect(inWallet(tx({ id: '4', amount: 1, date: '2026-12-01', accountId: 'velha' }))).toBe(false);
   });
 });
 
