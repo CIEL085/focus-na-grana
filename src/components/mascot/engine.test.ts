@@ -278,7 +278,7 @@ describe('buildFoxSignals', () => {
       previousMonthBalance: -3_000,
       cards: [{ name: 'Nuvem', usedRatio: 0.8 }],
       categoriesAboveAverage: [],
-      goals: [{ name: 'Viagem', pace: 'behind', remaining: 60_000, monthlyNeeded: 10_000 }],
+      goals: [{ name: 'Viagem', pace: 'behind', remaining: 60_000, monthlyNeeded: 10_000, deadlinePassed: false }],
       completedGoal: 'Notebook',
       newInvestment: 'Reserva',
       invoiceDueSoon: { cardName: 'Nuvem', amount: 50_000, daysUntil: 2 },
@@ -359,5 +359,16 @@ describe('marcos de metas vinculadas', () => {
   it('sem mudança, nada a comemorar', () => {
     const goals = [linked('Carro', 'linkedDebt', [25, 50, 75, 100], 'done')];
     expect(linkedGoalAchievements(goalMilestoneSnapshot(goals), goals)).toEqual([]);
+  });
+});
+
+describe('meta com prazo vencido', () => {
+  it('não promete chegar no prazo', () => {
+    const tips = foxSituationTips({
+      ...calm,
+      goals: [{ name: 'Viagem', pace: 'behind', remaining: 50_000, monthlyNeeded: 50_000, deadlinePassed: true }],
+    });
+    expect(tips.some((t) => t.includes('O prazo da meta Viagem passou'))).toBe(true);
+    expect(tips.some((t) => t.includes('ainda chega no prazo'))).toBe(false);
   });
 });

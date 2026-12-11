@@ -58,10 +58,6 @@ export const router = createBrowserRouter([
               path: 'dev/ui',
               lazy: async () => ({ Component: (await import('@/features/dev/UiShowcasePage')).UiShowcasePage }),
             },
-            {
-              path: 'dev/cartoes',
-              lazy: async () => ({ Component: (await import('@/features/dev/CardComparePage')).CardComparePage }),
-            },
           ]
         : []),
       { path: '*', element: <NotFoundPage /> },

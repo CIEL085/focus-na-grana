@@ -43,7 +43,7 @@ npm run dev        # abre em http://localhost:5173
 
 Os dados fictícios são gerados na primeira abertura e ficam no navegador (`localStorage`). Para recomeçar do
 zero, use **Configurações → Dados → Restaurar dados de exemplo**. Em desenvolvimento há páginas extras:
-`/dev/ui` (componentes) e `/dev/cartoes` (comparação das duas versões do cartão 3D), além do botão
+`/dev/ui` (componentes), além do botão
 **Cenários do Fox** para forçar cada estado do mascote.
 
 ## Como o código está organizado

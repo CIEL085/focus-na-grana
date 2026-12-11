@@ -44,7 +44,7 @@ export interface FoxSignals {
   cards: readonly { name: string; usedRatio: number }[];
   categoriesAboveAverage: readonly { name: string; total: Cents; average: Cents }[];
   /** Metas ativas ainda não concluídas, por prioridade. */
-  goals: readonly { name: string; pace: GoalPace; remaining: Cents; monthlyNeeded: Cents }[];
+  goals: readonly { name: string; pace: GoalPace; remaining: Cents; monthlyNeeded: Cents; deadlinePassed?: boolean }[];
   completedGoal: string | null;
   newInvestment: string | null;
   invoiceDueSoon: { cardName: string; amount: Cents; daysUntil: number } | null;
@@ -141,6 +141,7 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
       pace: g.pace,
       remaining: Math.max(0, g.target - g.current),
       monthlyNeeded: g.monthlyNeeded,
+      deadlinePassed: g.goal.deadline < d.today,
     })),
     completedGoal: completed?.goal.name ?? null,
     newInvestment: newest?.name ?? null,
@@ -251,7 +252,9 @@ export function foxSituationTips(s: FoxSignals): string[] {
   const behind = s.goals.find((g) => g.pace === 'behind');
   if (behind) {
     tips.push(
-      `A meta ${behind.name} ficou um pouco para trás: guardando ${formatBRL(behind.monthlyNeeded)} por mês você ainda chega no prazo.`,
+      behind.deadlinePassed
+        ? `O prazo da meta ${behind.name} passou e faltam ${formatBRL(behind.remaining)}. Que tal escolher uma data nova?`
+        : `A meta ${behind.name} ficou um pouco para trás: guardando ${formatBRL(behind.monthlyNeeded)} por mês você ainda chega no prazo.`,
     );
   }
   if (s.previousMonthBalance !== null && s.previousMonthBalance < 0) {
