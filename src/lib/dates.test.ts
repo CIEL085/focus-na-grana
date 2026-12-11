@@ -106,3 +106,9 @@ describe('formatação pt-BR', () => {
     expect(monthLabelShort('2026-12')).toBe('dez/26');
   });
 });
+
+describe('monthLabel com ano de 4 dígitos', () => {
+  it('não converte anos < 100 em 19xx', () => {
+    expect(monthLabel('0099-01')).toBe('janeiro de 0099');
+  });
+});

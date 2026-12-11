@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 
 import { ThemeProvider, Toaster, TooltipProvider } from '@/components/ui';
+import { useExternalDataSync } from '@/services/queries/sync';
 import { useUiPreferences, type ReducedMotionPreference } from '@/stores/ui-preferences';
 
 /**
@@ -13,6 +14,12 @@ const motionReduced: Record<ReducedMotionPreference, 'user' | 'always'> = {
   system: 'user',
   reduce: 'always',
 };
+
+/** Invalida as consultas quando outra aba grava os dados do mock. */
+function ExternalDataSync() {
+  useExternalDataSync();
+  return null;
+}
 
 function AppMotionConfig({ children }: { children: ReactNode }) {
   const preference = useUiPreferences((s) => s.reducedMotion);
@@ -34,6 +41,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ExternalDataSync />
       <ThemeProvider>
         <AppMotionConfig>
           <TooltipProvider>

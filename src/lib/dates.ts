@@ -114,14 +114,20 @@ export function formatDate(iso: IsoDate, pattern = 'dd/MM/yyyy'): string {
   return format(parseIsoDate(iso), pattern, { locale: ptBR });
 }
 
+/** Primeiro dia do mês como Date local; setFullYear evita que anos < 100 virem 19xx. */
+function firstDayOf(ym: YearMonth): Date {
+  const { y, m } = monthParts(ym);
+  const date = new Date(2000, m - 1, 1);
+  date.setFullYear(y);
+  return date;
+}
+
 /** "dezembro de 2026". */
 export function monthLabel(ym: YearMonth): string {
-  const { y, m } = monthParts(ym);
-  return format(new Date(y, m - 1, 1), "MMMM 'de' yyyy", { locale: ptBR });
+  return format(firstDayOf(ym), "MMMM 'de' yyyy", { locale: ptBR });
 }
 
 /** "dez/26" (eixos de gráfico). */
 export function monthLabelShort(ym: YearMonth): string {
-  const { y, m } = monthParts(ym);
-  return format(new Date(y, m - 1, 1), 'MMM/yy', { locale: ptBR });
+  return format(firstDayOf(ym), 'MMM/yy', { locale: ptBR });
 }
