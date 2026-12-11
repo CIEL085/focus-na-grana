@@ -1,8 +1,10 @@
 /** Dicas, configurações e relatórios (resumo do mês, fluxo, patrimônio). */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
+import { todayISO } from '@/lib/dates';
 import type { ProjectionScenario } from '@/lib/projection';
-import type { YearMonth } from '@/types/entities';
+import type { IsoDate, YearMonth } from '@/types/entities';
 import type { SettingsUpdate } from '@/types/schemas';
 
 import { services } from '../index';
@@ -85,6 +87,50 @@ export function useCategorySpending(endMonth: YearMonth, months = 6) {
     queryKey: queryKeys.reports.categorySpending(endMonth, months),
     queryFn: () => services.reports.categorySpending(endMonth, months),
   });
+}
+
+/**
+ * Chama `onChange` quando a data local muda (virada da meia-noite): confere a cada minuto e quando a pessoa
+ * volta para a janela ou para a aba. Devolve a função que para de observar.
+ */
+export function watchLocalDate(
+  onChange: () => void,
+  options: { window: EventTarget; document: EventTarget; today?: () => IsoDate; intervalMs?: number },
+): () => void {
+  const today = options.today ?? (() => todayISO());
+  let current = today();
+  const check = () => {
+    const next = today();
+    if (next === current) return;
+    current = next;
+    onChange();
+  };
+  const timer = setInterval(check, options.intervalMs ?? 60_000);
+  options.window.addEventListener('focus', check);
+  options.document.addEventListener('visibilitychange', check);
+  return () => {
+    clearInterval(timer);
+    options.window.removeEventListener('focus', check);
+    options.document.removeEventListener('visibilitychange', check);
+  };
+}
+
+/**
+ * Virou o dia: vencimentos, atrasos, resumo do mês, projeção e o motor do Fox dependem de "hoje", então
+ * tudo é recarregado (só as consultas em uso buscam de novo). Monte uma vez, perto da raiz.
+ */
+export function useRefreshOnDayChange(): void {
+  const queryClient = useQueryClient();
+  useEffect(
+    () =>
+      watchLocalDate(
+        () => {
+          void queryClient.invalidateQueries();
+        },
+        { window, document },
+      ),
+    [queryClient],
+  );
 }
 
 /** Contas e faturas atrasadas e as que vencem nos próximos `days` dias. */

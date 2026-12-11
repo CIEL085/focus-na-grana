@@ -21,7 +21,7 @@ import { usePeriod } from '@/stores/period';
 
 import { Loadable, SectionCard } from './bits';
 import { CashFlowChart, CategoryDonut, MiniProjection } from './Charts';
-import { donutSlices, filterBills, flowRows, priorityGoals, scoreInputFrom } from './dashboard-view';
+import { activeCategory, donutSlices, filterBills, flowRows, priorityGoals, scoreInputFrom } from './dashboard-view';
 import { Kpis } from './Kpis';
 import { CardsUsageList, MascotCard, PriorityGoalsList, UpcomingBillsList } from './Lists';
 import { WalletPanel } from './WalletPanel';
@@ -45,7 +45,9 @@ export function DashboardPage() {
   const goals = useGoalsProgress();
   const investments = useInvestments();
 
-  const filtered = categories.data?.categories.find((c) => c.categoryId === categoryId) ?? null;
+  const filtered = activeCategory(categories.data, categoryId);
+  // A categoria sumiu do novo período: limpa a seleção (senão ela volta sozinha ao trocar de mês de novo)
+  if (categories.data && categoryId !== null && !filtered) setCategoryId(null);
 
   const score = useMemo(() => {
     if (!overview.data || !cards.data || !cashFlow.data || !investments.data || !goals.data || !bills.data) {
@@ -165,7 +167,7 @@ export function DashboardPage() {
               return slices.length === 0 ? (
                 <p className="text-muted text-sm">Sem despesas em {monthLabel(month)} ainda.</p>
               ) : (
-                <CategoryDonut slices={slices} selected={categoryId} onSelect={setCategoryId} />
+                <CategoryDonut slices={slices} selected={filtered?.categoryId ?? null} onSelect={setCategoryId} />
               );
             }}
           </Loadable>
@@ -177,7 +179,9 @@ export function DashboardPage() {
           className="order-2 md:order-none"
         >
           <Loadable query={bills} what="os vencimentos" skeleton={lines(4)}>
-            {(list) => <UpcomingBillsList bills={filterBills(list, categoryId)} filtered={categoryId !== null} />}
+            {(list) => (
+              <UpcomingBillsList bills={filterBills(list, filtered?.categoryId ?? null)} filtered={filtered !== null} />
+            )}
           </Loadable>
         </SectionCard>
 

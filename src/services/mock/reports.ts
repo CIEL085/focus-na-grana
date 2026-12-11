@@ -1,10 +1,13 @@
 import { leftoverStatus, monthSummary, netWorth, projectedLeftover, walletTotal } from '@/lib/balances';
-import { addMonthsToMonth } from '@/lib/dates';
+import { addMonthsToMonth, differenceInCalendarMonths, monthOf } from '@/lib/dates';
 import { expenseTotalsByCategory, projectBalance, upcomingBills } from '@/lib/projection';
 
 import type { CashFlowPoint, CategorySpending, MonthOverview, ReportsService } from '../types';
 import { readState, run, today } from './store';
 import { assertMonth } from './util';
+
+/** Até quantos meses à frente a projeção vai (o resumo de meses além disso fica sem sobra). */
+const MAX_PROJECTION_MONTHS = 60;
 
 export function createReportsService(): ReportsService {
   return {
@@ -14,12 +17,21 @@ export function createReportsService(): ReportsService {
         const state = readState();
         const summary = monthSummary(month, state, today());
         const wallet = walletTotal(state.accounts, state);
-        const leftover = projectedLeftover(wallet, summary);
+        // Mês passado não tem sobra a prever; mês futuro parte da carteira projetada no fim do mês anterior.
+        const ahead = differenceInCalendarMonths(month, monthOf(today()));
+        const monthWallet =
+          ahead === 0
+            ? wallet
+            : ahead < 0 || ahead > MAX_PROJECTION_MONTHS
+              ? null
+              : (projectBalance(state, { today: today(), months: ahead }).points[ahead - 1]?.balance ?? null);
+        const leftover = monthWallet === null ? null : projectedLeftover(monthWallet, summary);
         return {
           ...summary,
           wallet,
+          monthWallet,
           leftover,
-          leftoverStatus: leftoverStatus(leftover, summary.expenses.total),
+          leftoverStatus: leftover === null ? null : leftoverStatus(leftover, summary.expenses.total),
           netWorth: netWorth(state),
         };
       }),
@@ -39,7 +51,9 @@ export function createReportsService(): ReportsService {
     netWorth: () => run(() => netWorth(readState())),
 
     projection: (months, scenario) =>
-      run(() => projectBalance(readState(), { today: today(), months: Math.min(60, months), scenario })),
+      run(() =>
+        projectBalance(readState(), { today: today(), months: Math.min(MAX_PROJECTION_MONTHS, months), scenario }),
+      ),
 
     categorySpending: (endMonth, months = 6) =>
       run(() => {

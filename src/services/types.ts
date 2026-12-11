@@ -245,6 +245,8 @@ export interface GoalProgress {
   /** no ritmo / atrasada / adiantada / concluída. */
   pace: GoalPace;
   milestonesReached: number[];
+  /** Data do aporte mais recente (só metas `manual`/`monthly`; ausente sem aportes). */
+  lastContributionDate?: IsoDate | undefined;
 }
 
 export interface AddContributionResult {
@@ -305,9 +307,14 @@ export interface DataService {
 export interface MonthOverview extends MonthSummary {
   /** Carteira de hoje (soma dos saldos atuais). */
   wallet: Cents;
-  /** Sobra prevista = carteira − despesas a pagar do mês. */
-  leftover: Cents;
-  leftoverStatus: LeftoverStatus;
+  /**
+   * Carteira de onde sai a sobra: a de hoje no mês atual, a projetada no início do mês (saldo da projeção no fim
+   * do mês anterior) num mês futuro. `null` em mês passado (não há o que prever) ou além do horizonte da projeção.
+   */
+  monthWallet: Cents | null;
+  /** Sobra prevista = `monthWallet` − despesas a pagar do mês (`null` junto com `monthWallet`). */
+  leftover: Cents | null;
+  leftoverStatus: LeftoverStatus | null;
   netWorth: NetWorth;
 }
 

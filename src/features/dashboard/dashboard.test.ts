@@ -5,6 +5,7 @@ import type { CardUsage, CategorySpendingReport, GoalProgress } from '@/services
 import type { Card, Goal } from '@/types/entities';
 
 import {
+  activeCategory,
   comparisonRatios,
   donutSlices,
   filterBills,
@@ -19,10 +20,17 @@ const nbsp = (text: string) => text.replaceAll('R$ ', `R$${String.fromCharCode(1
 
 describe('dashboard-view', () => {
   it('frase do Fox no painel: folga ou quanto falta', () => {
-    expect(walletPhrase(230_000)).toBe(nbsp('Sua carteira cobre suas contas do mês com folga de R$ 2.300,00.'));
-    expect(walletPhrase(-38_000)).toBe(
+    expect(walletPhrase(230_000, 0)).toBe(nbsp('Sua carteira cobre suas contas do mês com folga de R$ 2.300,00.'));
+    expect(walletPhrase(-38_000, 0)).toBe(
       nbsp('Faltam R$ 380,00 para fechar o mês. Bora olhar juntos o que dá para ajustar?'),
     );
+  });
+
+  it('mês sem sobra prevista (passado): a frase fala do realizado, não de folga', () => {
+    expect(walletPhrase(null, 50_000)).toBe(
+      nbsp('Aqui não há sobra a prever: o saldo do mês (receitas menos despesas) é de R$ 500,00.'),
+    );
+    expect(walletPhrase(null, -20_000)).toBe(nbsp('As despesas do mês passaram as receitas em R$ 200,00.'));
   });
 
   it('barras da comparação são relativas à maior', () => {
@@ -112,6 +120,14 @@ describe('dashboard-view', () => {
     milestonesReached: [],
   });
 
+  it('filtro de categoria que sumiu do período não filtra nada (sem filtro invisível)', () => {
+    expect(activeCategory(report, 'a')?.name).toBe('Lazer');
+    expect(activeCategory(report, 'sumiu')).toBeNull();
+    expect(activeCategory(undefined, 'a')).toBeNull();
+    const bills = [bill('luz', 'bill', 'moradia'), bill('fatura', 'invoice')];
+    expect(filterBills(bills, activeCategory(report, 'sumiu')?.categoryId ?? null)).toHaveLength(2);
+  });
+
   it('metas prioritárias: as 3 primeiras ativas', () => {
     const list = [
       goal('a', 'active'),
@@ -132,7 +148,7 @@ describe('dashboard-view', () => {
     ];
     expect(
       scoreInputFrom({
-        overview: { income: { received: 0, expected: 0, total: 900 }, balance: 100 },
+        overview: { income: { received: 0, expected: 0, total: 900 }, balance: 100, leftover: -5 },
         cards: usage,
         cashFlow: [
           { month: '2026-09', expenses: 300, balance: 0 },
@@ -153,7 +169,11 @@ describe('dashboard-view', () => {
           },
         ],
         goals: [goal('a', 'active'), goal('b', 'done')],
-        bills: [{ ...bill('x', 'bill'), status: 'overdue' }, bill('y', 'bill')],
+        bills: [
+          { ...bill('x', 'bill'), status: 'overdue' },
+          bill('y', 'bill'),
+          { ...bill('z', 'invoice'), status: 'overdue' },
+        ],
       }),
     ).toEqual({
       monthIncome: 900,
@@ -162,6 +182,8 @@ describe('dashboard-view', () => {
       cardsLimit: 2_000,
       reserveMonths: 3,
       overdueCount: 1,
+      overdueInvoices: 1,
+      monthLeftover: -5,
       goalPaces: ['behind'],
     });
   });

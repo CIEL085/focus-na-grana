@@ -983,7 +983,8 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
     },
   ];
 
-  // Saldo inicial = o que faz o saldo ATUAL bater no alvo sem nunca ficar negativo no caminho.
+  // Saldo inicial = o que faz o saldo ATUAL bater no alvo; se assim a conta ficaria abaixo do colchão em algum
+  // ponto do caminho, vale o colchão e o saldo atual fica ACIMA do alvo (acontece com a conta Dinheiro).
   const ledger = { transactions, transfers, balanceAdjustments, invoicePayments };
   const targets: Record<string, { final: number; cushion: number }> = {
     [ACC.checking]: { final: 584_217, cushion: 30_000 },

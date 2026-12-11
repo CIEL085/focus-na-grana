@@ -19,7 +19,7 @@ import { SIDEBAR_QUERY, useMediaQuery } from '@/app/layout/use-media-query';
 import { Chip } from '@/components/ui';
 import { monthLabel, monthLabelShort } from '@/lib/dates';
 import { formatBRL, formatBRLCompact } from '@/lib/money';
-import type { ProjectionResult } from '@/lib/projection';
+import type { ProjectionPoint, ProjectionResult } from '@/lib/projection';
 import type { CategorySpending } from '@/services/types';
 import { useReducedMotionEffective } from '@/stores/ui-preferences';
 import type { Cents } from '@/types/entities';
@@ -310,9 +310,36 @@ export function MiniProjection({ projection }: { projection: ProjectionResult })
           </span>
         ) : null}
       </p>
+      <ProjectionTable points={projection.points} />
       <Link to="/projecao" className="text-brand-text mt-auto text-sm font-medium underline-offset-4 hover:underline">
         Abrir a projeção completa
       </Link>
+    </div>
+  );
+}
+
+/** Saldo previsto mês a mês para leitores de tela (o gráfico é `aria-hidden`). */
+export function ProjectionTable({ points }: { points: readonly ProjectionPoint[] }) {
+  return (
+    // O sr-only vai num div: em <table> ele não recorta e a tabela alarga a página
+    <div className="sr-only">
+      <table>
+        <caption>Saldo previsto por mês</caption>
+        <thead>
+          <tr>
+            <th scope="col">Mês</th>
+            <th scope="col">Saldo previsto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.month}>
+              <th scope="row">{monthLabel(p.month)}</th>
+              <td>{formatBRL(p.balance)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

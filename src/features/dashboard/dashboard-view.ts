@@ -24,8 +24,13 @@ export const LEFTOVER_META: Record<
   red: { tone: 'danger', label: 'Falta dinheiro', text: 'text-danger-text', bar: 'bg-danger' },
 };
 
-/** Frase do Fox no painel Carteira × Despesas. */
-export function walletPhrase(leftover: Cents): string {
+/** Frase do Fox no painel Carteira × Despesas. Sem sobra prevista (mês passado), fala do saldo realizado. */
+export function walletPhrase(leftover: Cents | null, monthBalance: Cents): string {
+  if (leftover === null) {
+    return monthBalance >= 0
+      ? `Aqui não há sobra a prever: o saldo do mês (receitas menos despesas) é de ${formatBRL(monthBalance)}.`
+      : `As despesas do mês passaram as receitas em ${formatBRL(-monthBalance)}.`;
+  }
   return leftover >= 0
     ? `Sua carteira cobre suas contas do mês com folga de ${formatBRL(leftover)}.`
     : `Faltam ${formatBRL(-leftover)} para fechar o mês. Bora olhar juntos o que dá para ajustar?`;
@@ -82,6 +87,14 @@ export function flowSummary(rows: readonly FlowRow[], categoryName: string | nul
   )}. ${positive} de ${rows.length} meses fecharam no azul.`;
 }
 
+/** Filtro ativo: só vale se a categoria existe no relatório do período (se sumiu, não há chip nem filtro). */
+export function activeCategory(
+  report: CategorySpendingReport | undefined,
+  categoryId: string | null,
+): CategorySpending | null {
+  return report?.categories.find((c) => c.categoryId === categoryId) ?? null;
+}
+
 /** Vencimentos filtrados por categoria (faturas misturam categorias, então saem do filtro). */
 export function filterBills(bills: readonly UpcomingBill[], categoryId: string | null): UpcomingBill[] {
   return categoryId === null ? [...bills] : bills.filter((b) => b.categoryId === categoryId);
@@ -93,7 +106,7 @@ export function priorityGoals(goals: readonly GoalProgress[], count = 3): GoalPr
 }
 
 export function scoreInputFrom(d: {
-  overview: Pick<MonthOverview, 'income' | 'balance'>;
+  overview: Pick<MonthOverview, 'income' | 'balance' | 'leftover'>;
   cards: readonly CardUsage[];
   cashFlow: readonly Pick<CashFlowPoint, 'expenses' | 'month' | 'balance'>[];
   investments: readonly Investment[];
@@ -106,7 +119,10 @@ export function scoreInputFrom(d: {
     cardsUsed: d.cards.reduce((s, c) => s + Math.max(c.used, 0), 0),
     cardsLimit: d.cards.reduce((s, c) => s + c.card.limit, 0),
     reserveMonths: reserveMonthsFrom(d.cashFlow, d.investments),
-    overdueCount: d.bills.filter((b) => b.status === 'overdue').length,
+    // Contas atrasadas como no resumo do mês e em Fixas (fora do crédito); fatura vencida conta à parte.
+    overdueCount: d.bills.filter((b) => b.status === 'overdue' && b.kind === 'bill').length,
+    overdueInvoices: d.bills.filter((b) => b.status === 'overdue' && b.kind === 'invoice').length,
+    monthLeftover: d.overview.leftover,
     goalPaces: d.goals.filter((g) => g.goal.status === 'active').map((g) => g.pace),
   };
 }

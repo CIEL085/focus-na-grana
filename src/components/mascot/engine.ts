@@ -3,11 +3,11 @@
  * `useMascotEngine` monta) e daqui saem o estado base e as frases sobre a situação real.
  *
  * Prioridade: alert > worried > sad > celebrate > proud > happy > idle
- * - conta atrasada, saldo projetado < 0 ou carteira que não cobre as despesas a pagar → alert
+ * - conta atrasada, fatura vencida, saldo projetado < 0 ou carteira que não cobre as despesas a pagar → alert
  * - cartão acima de 70% do limite, categoria acima de 120% da média ou meta atrasada → worried
  * - mês anterior fechado no negativo → sad
- * - meta concluída (ainda dentro do prazo) ou reserva de 6+ meses → celebrate
- * - investimento novo (últimos 7 dias) → proud
+ * - meta concluída há pouco (último aporte nos últimos 7 dias) ou reserva de 6+ meses → celebrate
+ * - investimento novo (últimos 7 dias, sem contar data futura) → proud
  * - saldo do mês positivo → happy
  */
 import { emergencyReserveMonths, type LeftoverStatus } from '@/lib/balances';
@@ -23,16 +23,21 @@ export const CATEGORY_WORRY_RATIO = 1.2;
 /** Abaixo disso a média de uma categoria é pequena demais para preocupar. */
 export const CATEGORY_MIN_AVERAGE: Cents = 5_000;
 export const INVOICE_SOON_DAYS = 3;
+/** Por quantos dias depois do aporte que a concluiu a meta ainda é comemorada. */
+export const GOAL_CELEBRATION_DAYS = 7;
 
 export interface FoxSignals {
   month: YearMonth;
   isCurrentMonth: boolean;
-  /** Contas/faturas atrasadas hoje. */
+  /** Contas atrasadas hoje (fora do crédito, mesma definição do resumo do mês e da tela de Fixas). */
   overdue: { count: number; amount: Cents };
+  /** Faturas de cartão vencidas e não pagas. */
+  overdueInvoices: readonly { cardName: string; amount: Cents }[];
   /** Primeiro mês com saldo projetado negativo. */
   firstNegativeMonth: YearMonth | null;
-  leftover: Cents;
-  leftoverStatus: LeftoverStatus;
+  /** Sobra prevista do mês (`null` em mês passado: não há o que prever). */
+  leftover: Cents | null;
+  leftoverStatus: LeftoverStatus | null;
   /** Receitas − despesas do mês. */
   monthBalance: Cents;
   previousMonthBalance: Cents | null;
@@ -95,23 +100,35 @@ export function reserveMonthsFrom(
 }
 
 export function buildFoxSignals(d: FoxEngineData): FoxSignals {
-  const overdue = d.bills.filter((b) => b.status === 'overdue');
+  const overdue = d.bills.filter((b) => b.status === 'overdue' && b.kind === 'bill');
   const invoice = d.bills.find(
     (b) => b.kind === 'invoice' && b.status !== 'overdue' && b.daysUntil <= INVOICE_SOON_DAYS,
   );
   const cardName = (id: string | undefined) => d.cards.find((c) => c.card.id === id)?.card.nickname ?? 'cartão';
   const previous = d.cashFlow.find((p) => p.month === addMonthsToMonth(d.month, -1));
   const recent = addDaysISO(d.today, -7);
-  const newest = [...d.investments].filter((i) => i.date >= recent).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const newest = [...d.investments]
+    .filter((i) => i.date >= recent && i.date <= d.today)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
   const active = d.goals.filter((g) => g.goal.status === 'active' && g.pace !== 'done');
+  // shortcut: sem aporte registrado (metas vinculadas) não há data de conclusão, então não comemora aqui.
+  const celebrateFrom = addDaysISO(d.today, -GOAL_CELEBRATION_DAYS);
   const completed = d.goals.find(
-    (g) => g.pace === 'done' && g.goal.status !== 'archived' && g.goal.deadline >= d.today,
+    (g) =>
+      g.pace === 'done' &&
+      g.goal.status !== 'archived' &&
+      g.lastContributionDate !== undefined &&
+      g.lastContributionDate >= celebrateFrom &&
+      g.lastContributionDate <= d.today,
   );
 
   return {
     month: d.month,
     isCurrentMonth: d.month === monthOf(d.today),
     overdue: { count: overdue.length, amount: overdue.reduce((sum, b) => sum + b.amount, 0) },
+    overdueInvoices: d.bills
+      .filter((b) => b.status === 'overdue' && b.kind === 'invoice')
+      .map((b) => ({ cardName: cardName(b.cardId), amount: b.amount })),
     firstNegativeMonth: d.firstNegativeMonth,
     leftover: d.overview.leftover,
     leftoverStatus: d.overview.leftoverStatus,
@@ -135,7 +152,9 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
 }
 
 export function deriveFoxState(s: FoxSignals): MascotState {
-  if (s.overdue.count > 0 || s.firstNegativeMonth !== null || s.leftover < 0) return 'alert';
+  if (s.overdue.count > 0 || s.overdueInvoices.length > 0 || s.firstNegativeMonth !== null || (s.leftover ?? 0) < 0) {
+    return 'alert';
+  }
   if (cardsAtRisk(s).length > 0 || s.categoriesAboveAverage.length > 0 || s.goals.some((g) => g.pace === 'behind')) {
     return 'worried';
   }
@@ -170,7 +189,10 @@ export function foxSituationTips(s: FoxSignals): string[] {
       `Tem ${s.overdue.count} contas atrasadas somando ${formatBRL(s.overdue.amount)}. Bora resolver uma de cada vez?`,
     );
   }
-  if (s.leftover < 0) {
+  for (const invoice of s.overdueInvoices) {
+    tips.push(`A fatura do ${invoice.cardName} venceu: ${formatBRL(invoice.amount)}.`);
+  }
+  if (s.leftover !== null && s.leftover < 0) {
     tips.push(`Faltam ${formatBRL(-s.leftover)} para fechar as contas ${ofMonth}. Vamos ver juntos o que reorganizar?`);
   }
   if (s.firstNegativeMonth !== null) {
@@ -180,13 +202,13 @@ export function foxSituationTips(s: FoxSignals): string[] {
     const { cardName, amount, daysUntil } = s.invoiceDueSoon;
     tips.push(`A fatura do ${cardName} ${dueText(daysUntil)}: ${formatBRL(amount)}.`);
   }
-  if (s.leftoverStatus === 'yellow') {
+  if (s.leftover !== null && s.leftoverStatus === 'yellow') {
     tips.push(
       s.isCurrentMonth
         ? `Hoje estamos apertados: sobram ${formatBRL(s.leftover)} até o fim do mês.`
         : `As contas ${ofMonth} ficam apertadas: sobram ${formatBRL(s.leftover)}.`,
     );
-  } else if (s.leftoverStatus === 'green') {
+  } else if (s.leftover !== null && s.leftoverStatus === 'green') {
     tips.push(`Sua carteira cobre as contas ${ofMonth} com folga de ${formatBRL(s.leftover)}.`);
   }
   for (const card of cardsAtRisk(s).slice(0, 2)) {

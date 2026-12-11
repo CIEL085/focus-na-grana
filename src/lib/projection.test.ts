@@ -86,6 +86,7 @@ const data: ProjectionData = {
   cards: [card],
   debts: [loan],
   goals: [monthlyGoal, { ...monthlyGoal, id: 'g2', status: 'paused' }],
+  goalContributions: [],
   transfers: [],
   balanceAdjustments: [],
   invoicePayments: [
@@ -221,6 +222,135 @@ describe('projectBalance', () => {
     );
     expect(result.points.map((p) => p.balance)).toEqual([90_000, -70_000, -70_000]);
     expect(result.firstNegativeMonth).toBe('2027-01');
+  });
+});
+
+describe('projectBalance: regras de caixa', () => {
+  // Cartão que fecha dia 20 e vence dia 5 do mês seguinte.
+  const card20: Card = { ...card, closingDay: 20, dueDay: 5 };
+  const base: ProjectionData = {
+    accounts: [account(0)],
+    cards: [card20],
+    debts: [],
+    goals: [],
+    goalContributions: [],
+    transfers: [],
+    balanceAdjustments: [],
+    invoicePayments: [],
+    transactions: [],
+  };
+  const expensesOf = (patch: Partial<ProjectionData>, months = 3) =>
+    projectBalance({ ...base, ...patch }, { today: TODAY, months }).points.map((p) => p.expenses);
+
+  it('assinatura no crédito entra no vencimento da fatura, sem contar em dobro', () => {
+    const sub = credit({
+      id: 'sub',
+      kind: 'fixed',
+      amount: 10_000,
+      date: '2026-11-25',
+      invoiceMonth: '2026-12',
+      recurrence: monthly,
+    });
+    // 25/11 → fatura de dez, vence 05/01; 25/12 (simulada) → fatura de jan, vence 05/02
+    expect(expensesOf({ transactions: [sub] })).toEqual([0, 10_000, 10_000]);
+  });
+
+  it('média de variáveis no crédito entra no vencimento da fatura em que cada dia cairia', () => {
+    const transactions = ['2026-09', '2026-10', '2026-11'].map((m) =>
+      credit({ id: `v${m}`, amount: 31_000, date: `${m}-10`, invoiceMonth: m }),
+    );
+    const invoicePayments = ['2026-09', '2026-10', '2026-11'].map((m) => ({
+      id: `p${m}`,
+      cardId: 'c1',
+      accountId: 'a1',
+      invoiceMonth: m,
+      amount: 31_000,
+      date: `${m}-28`,
+    }));
+    // R$ 310/dia. Dez: dias 11–19 → fatura dez (vence jan), 20–31 → fatura jan (vence fev).
+    // Jan: dias 1–19 → fev; 20–31 → mar.
+    expect(expensesOf({ transactions, invoicePayments })).toEqual([0, 9_000, 12_000 + 19_000]);
+  });
+
+  it('variável recorrente fica fora da média (já entra pela série)', () => {
+    const gym = (date: string, status: Transaction['status']) =>
+      tx({ id: `g${date}`, description: 'Pilates', amount: 10_000, date, status, recurrence: monthly });
+    const transactions = [
+      gym('2026-09-15', 'paid'),
+      gym('2026-10-15', 'paid'),
+      gym('2026-11-15', 'paid'),
+      gym('2026-12-15', 'pending'),
+      gym('2027-01-15', 'pending'),
+    ];
+    expect(expensesOf({ transactions }, 2)).toEqual([10_000, 10_000]);
+  });
+
+  it('série anual projeta o próximo aniversário', () => {
+    const fee = tx({
+      id: 'anual',
+      kind: 'fixed',
+      amount: 50_000,
+      date: '2025-12-15',
+      recurrence: { frequency: 'yearly' },
+    });
+    expect(expensesOf({ transactions: [fee] }, 2)).toEqual([50_000, 0]);
+  });
+
+  it('ignora receitas e despesas de conta fora da carteira', () => {
+    const outside: Account = { ...account(0), id: 'a2', includeInWallet: false };
+    const transactions = [
+      tx({ id: 'in', kind: 'income', amount: 50_000, date: '2026-12-20', status: 'pending', accountId: 'a2' }),
+      tx({ id: 'out', kind: 'fixed', amount: 20_000, date: '2026-12-21', status: 'pending', accountId: 'a2' }),
+      tx({
+        id: 'rec',
+        kind: 'income',
+        amount: 30_000,
+        date: '2026-12-05',
+        accountId: 'a2',
+        recurrence: monthly,
+      }),
+    ];
+    const result = projectBalance(
+      { ...base, accounts: [account(0), outside], transactions },
+      { today: TODAY, months: 2 },
+    );
+    expect(result.points.map((p) => [p.income, p.expenses])).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it('duas séries com o mesmo nome no mesmo mês seguem separadas', () => {
+    const transactions = [10_000, 20_000].map((amount) =>
+      tx({ id: `t${amount}`, description: 'Taxa', kind: 'fixed', amount, date: '2026-11-25', recurrence: monthly }),
+    );
+    expect(expensesOf({ transactions }, 2)).toEqual([30_000, 30_000]);
+  });
+
+  it('respeita a data final completa da recorrência', () => {
+    const fee = tx({
+      id: 'mens',
+      kind: 'fixed',
+      amount: 10_000,
+      date: '2026-11-25',
+      recurrence: { frequency: 'monthly', endDate: '2026-12-01' },
+    });
+    expect(expensesOf({ transactions: [fee] }, 2)).toEqual([0, 0]);
+  });
+
+  it('aporte mensal da meta para no alvo', () => {
+    const done: Goal = { ...monthlyGoal, id: 'done', targetAmount: 480_000, initialAmount: 480_000 };
+    const almost: Goal = {
+      ...monthlyGoal,
+      id: 'almost',
+      targetAmount: 480_000,
+      initialAmount: 380_000,
+      monthlyContribution: 40_000,
+      deadline: '2027-12-31',
+    };
+    const goalContributions = [{ id: 'c', goalId: 'almost', amount: 20_000, date: '2026-11-01' }];
+    // faltam 80.000: 40.000 em dez, 40.000 em jan e nada depois; a meta concluída não aporta
+    expect(expensesOf({ goals: [done, almost], goalContributions })).toEqual([40_000, 40_000, 0]);
   });
 });
 
