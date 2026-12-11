@@ -1,0 +1,28 @@
+import type { Services } from '../types';
+import { createAccountsService } from './accounts';
+import { createCardsService } from './cards';
+import { createCategoriesService, createTagsService } from './categories';
+import { createDebtsService } from './debts';
+import { createGoalsService } from './goals';
+import { createReportsService } from './reports';
+import { createInvestmentsService, createSettingsService, createTipsService } from './simple';
+import { createTransactionsService } from './transactions';
+
+/** Implementação da Fase 1: dados fictícios persistidos em `localStorage["fng-data-v1"]`. */
+export function createMockServices(): Services {
+  return {
+    accounts: createAccountsService(),
+    cards: createCardsService(),
+    categories: createCategoriesService(),
+    tags: createTagsService(),
+    transactions: createTransactionsService(),
+    debts: createDebtsService(),
+    investments: createInvestmentsService(),
+    goals: createGoalsService(),
+    tips: createTipsService(),
+    settings: createSettingsService(),
+    reports: createReportsService(),
+  };
+}
+
+export { configureMock, resetMockData, STORAGE_KEY } from './store';
