@@ -43,7 +43,7 @@ export function IconPicker({ value, onChange, name }: IconPickerProps) {
       ) : (
         <div className="grid max-h-48 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 overflow-y-auto p-1">
           {results.map(({ name: iconName, label, Icon }) => (
-            <label key={iconName} className="cursor-pointer" title={label}>
+            <label key={iconName} className="relative cursor-pointer" title={label}>
               <input
                 type="radio"
                 name={name}

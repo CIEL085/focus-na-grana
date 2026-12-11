@@ -370,14 +370,11 @@ function GoalForm({ goal, onSaved }: { goal: Goal | undefined; onSaved: () => vo
         )}
       />
       <div className="grid gap-5 sm:grid-cols-2">
-        {/* Os rádios sr-only da grade rolável alongariam a rolagem do diálogo: o contêiner os recorta. */}
-        <div className="relative -m-1 overflow-hidden p-1">
-          <Controller
-            control={control}
-            name="icon"
-            render={({ field }) => <IconPicker name="goal-icon" value={field.value} onChange={field.onChange} />}
-          />
-        </div>
+        <Controller
+          control={control}
+          name="icon"
+          render={({ field }) => <IconPicker name="goal-icon" value={field.value} onChange={field.onChange} />}
+        />
         <Controller
           control={control}
           name="color"
