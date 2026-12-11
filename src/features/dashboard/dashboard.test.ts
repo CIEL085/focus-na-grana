@@ -5,6 +5,7 @@ import type { CardUsage, CategorySpendingReport, GoalProgress } from '@/services
 import type { Card, Goal } from '@/types/entities';
 
 import {
+  activeCategory,
   comparisonRatios,
   donutSlices,
   filterBills,
@@ -117,6 +118,14 @@ describe('dashboard-view', () => {
     monthlyNeeded: 5,
     pace: status === 'done' ? 'done' : 'behind',
     milestonesReached: [],
+  });
+
+  it('filtro de categoria que sumiu do período não filtra nada (sem filtro invisível)', () => {
+    expect(activeCategory(report, 'a')?.name).toBe('Lazer');
+    expect(activeCategory(report, 'sumiu')).toBeNull();
+    expect(activeCategory(undefined, 'a')).toBeNull();
+    const bills = [bill('luz', 'bill', 'moradia'), bill('fatura', 'invoice')];
+    expect(filterBills(bills, activeCategory(report, 'sumiu')?.categoryId ?? null)).toHaveLength(2);
   });
 
   it('metas prioritárias: as 3 primeiras ativas', () => {

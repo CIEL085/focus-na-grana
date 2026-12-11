@@ -87,6 +87,14 @@ export function flowSummary(rows: readonly FlowRow[], categoryName: string | nul
   )}. ${positive} de ${rows.length} meses fecharam no azul.`;
 }
 
+/** Filtro ativo: só vale se a categoria existe no relatório do período (se sumiu, não há chip nem filtro). */
+export function activeCategory(
+  report: CategorySpendingReport | undefined,
+  categoryId: string | null,
+): CategorySpending | null {
+  return report?.categories.find((c) => c.categoryId === categoryId) ?? null;
+}
+
 /** Vencimentos filtrados por categoria (faturas misturam categorias, então saem do filtro). */
 export function filterBills(bills: readonly UpcomingBill[], categoryId: string | null): UpcomingBill[] {
   return categoryId === null ? [...bills] : bills.filter((b) => b.categoryId === categoryId);
