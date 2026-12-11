@@ -1,4 +1,5 @@
 import { ListFilter, Plus, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useDeferredValue, useState } from 'react';
 
 import { FOX_POSES } from '@/components/mascot/fox-poses';
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  springs,
 } from '@/components/ui';
 import { LoadError } from '@/features/cards/card-bits';
 import { groupByDay } from '@/features/cards/card-view';
@@ -330,27 +332,39 @@ export function VariablePage() {
 
         {chips.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
-            {chips.map((chip) => (
-              <Chip
-                key={chip.key}
+            <AnimatePresence initial={false} mode="popLayout">
+              {chips.map((chip) => (
+                <motion.div
+                  key={chip.key}
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={springs.snappy}
+                >
+                  <Chip
+                    size="sm"
+                    removeLabel={`Tirar o filtro ${chip.label}`}
+                    onRemove={() => {
+                      setFilters(chip.without);
+                    }}
+                  >
+                    {chip.label}
+                  </Chip>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            <motion.div layout transition={springs.snappy}>
+              <Button
+                variant="ghost"
                 size="sm"
-                removeLabel={`Tirar o filtro ${chip.label}`}
-                onRemove={() => {
-                  setFilters(chip.without);
+                onClick={() => {
+                  setFilters(EMPTY_FILTERS);
                 }}
               >
-                {chip.label}
-              </Chip>
-            ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFilters(EMPTY_FILTERS);
-              }}
-            >
-              Limpar tudo
-            </Button>
+                Limpar tudo
+              </Button>
+            </motion.div>
           </div>
         ) : null}
       </Card>
