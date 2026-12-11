@@ -41,8 +41,14 @@ export const router = createBrowserRouter([
       { path: 'metas', element: <PlaceholderPage title="Metas" /> },
       { path: 'metas/:id', element: <PlaceholderPage title="Detalhe da meta" /> },
       { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },
-      { path: 'personalizar', element: <PlaceholderPage title="Personalizar" /> },
-      { path: 'configuracoes', element: <PlaceholderPage title="Configurações" /> },
+      {
+        path: 'personalizar',
+        lazy: async () => ({ Component: (await import('@/features/customize/CustomizePage')).CustomizePage }),
+      },
+      {
+        path: 'configuracoes',
+        lazy: async () => ({ Component: (await import('@/features/settings/SettingsPage')).SettingsPage }),
+      },
       ...(import.meta.env.DEV
         ? [
             {

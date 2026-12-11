@@ -14,6 +14,7 @@ import type { LeftoverStatus, MonthSummary, NetWorth } from '@/lib/balances';
 import type { ProjectionResult, ProjectionScenario, UpcomingBill } from '@/lib/projection';
 import type {
   Account,
+  AppData,
   BalanceAdjustment,
   Card,
   Category,
@@ -154,6 +155,8 @@ export interface TagsService {
   update(id: string, patch: TagUpdate): Promise<Tag>;
   /** Remove a tag e a tira dos lançamentos. */
   remove(id: string): Promise<void>;
+  /** Desvincula a tag da categoria (vira tag livre). O `update` não apaga campos, por isso é separado. */
+  unlinkCategory(id: string): Promise<Tag>;
 }
 
 // ------------------------------------------------------------ lançamentos
@@ -290,6 +293,13 @@ export interface SettingsService {
   update(patch: SettingsUpdate): Promise<Settings>;
 }
 
+// -------------------------------------------------------------------- dados
+
+export interface DataService {
+  /** Cópia completa dos dados da pessoa (para exportar em JSON). */
+  exportAll(): Promise<AppData>;
+}
+
 // ---------------------------------------------------------------- relatórios
 
 export interface MonthOverview extends MonthSummary {
@@ -352,4 +362,5 @@ export interface Services {
   tips: TipsService;
   settings: SettingsService;
   reports: ReportsService;
+  data: DataService;
 }

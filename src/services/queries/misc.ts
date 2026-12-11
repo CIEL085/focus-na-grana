@@ -34,6 +34,11 @@ export function useUpdateSettings() {
   });
 }
 
+/** Cópia completa dos dados para exportar (sob demanda: só busca quando a pessoa pede). */
+export function useExportData() {
+  return useMutation({ mutationFn: () => services.data.exportAll() });
+}
+
 /**
  * Painel "Carteira × Despesas" do mês: receitas, despesas pagas/a pagar (com faturas que vencem no mês),
  * carteira, sobra prevista com semáforo e patrimônio.

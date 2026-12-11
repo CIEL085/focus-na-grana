@@ -102,3 +102,12 @@ export function useRemoveTag() {
       ]),
   });
 }
+
+/** Tira o vínculo da tag com a categoria (vira tag livre). */
+export function useUnlinkTagCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => services.tags.unlinkCategory(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tags.all }),
+  });
+}
