@@ -26,12 +26,18 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('@/features/variable/VariablePage')).VariablePage }),
       },
       { path: 'ganhos', lazy: async () => ({ Component: (await import('@/features/income/IncomePage')).IncomePage }) },
-      { path: 'projecao', element: <PlaceholderPage title="Projeção" /> },
+      {
+        path: 'projecao',
+        lazy: async () => ({ Component: (await import('@/features/projection/ProjectionPage')).ProjectionPage }),
+      },
       {
         path: 'carteira',
         lazy: async () => ({ Component: (await import('@/features/wallet/WalletPage')).WalletPage }),
       },
-      { path: 'investimentos', element: <PlaceholderPage title="Investimentos" /> },
+      {
+        path: 'investimentos',
+        lazy: async () => ({ Component: (await import('@/features/investments/InvestmentsPage')).InvestmentsPage }),
+      },
       { path: 'metas', element: <PlaceholderPage title="Metas" /> },
       { path: 'metas/:id', element: <PlaceholderPage title="Detalhe da meta" /> },
       { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },

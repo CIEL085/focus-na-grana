@@ -1,5 +1,5 @@
 /** Dicas, configurações e relatórios (resumo do mês, fluxo, patrimônio). */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { ProjectionScenario } from '@/lib/projection';
 import type { YearMonth } from '@/types/entities';
@@ -59,6 +59,18 @@ export function useProjection(months = 6, scenario?: ProjectionScenario) {
   return useQuery({
     queryKey: queryKeys.reports.projection(months, scenario),
     queryFn: () => services.reports.projection(months, scenario),
+  });
+}
+
+/**
+ * Igual a `useProjection`, mas mantém o resultado anterior enquanto o novo cenário calcula (o gráfico do
+ * simulador anima de uma linha para a outra em vez de piscar o carregando).
+ */
+export function useProjectionScenario(months: number, scenario: ProjectionScenario | undefined) {
+  return useQuery({
+    queryKey: queryKeys.reports.projection(months, scenario),
+    queryFn: () => services.reports.projection(months, scenario),
+    placeholderData: keepPreviousData,
   });
 }
 
