@@ -1,0 +1,29 @@
+import { createBrowserRouter } from 'react-router';
+
+import { RootLayout } from '@/app/layout/RootLayout';
+import { PlaceholderPage } from '@/app/PlaceholderPage';
+
+/** Mapa de telas (§3). Cada etapa troca o placeholder pela página da feature. */
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <RootLayout />,
+    children: [
+      { index: true, element: <PlaceholderPage title="Dashboard" /> },
+      { path: 'cartoes', element: <PlaceholderPage title="Cartões" /> },
+      { path: 'cartoes/:id', element: <PlaceholderPage title="Detalhe do cartão" /> },
+      { path: 'fixas', element: <PlaceholderPage title="Despesas fixas e dívidas" /> },
+      { path: 'variaveis', element: <PlaceholderPage title="Gastos variáveis" /> },
+      { path: 'ganhos', element: <PlaceholderPage title="Ganhos" /> },
+      { path: 'projecao', element: <PlaceholderPage title="Projeção" /> },
+      { path: 'carteira', element: <PlaceholderPage title="Carteira" /> },
+      { path: 'investimentos', element: <PlaceholderPage title="Investimentos" /> },
+      { path: 'metas', element: <PlaceholderPage title="Metas" /> },
+      { path: 'metas/:id', element: <PlaceholderPage title="Detalhe da meta" /> },
+      { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },
+      { path: 'personalizar', element: <PlaceholderPage title="Personalizar" /> },
+      { path: 'configuracoes', element: <PlaceholderPage title="Configurações" /> },
+      { path: '*', element: <PlaceholderPage title="Página não encontrada" /> },
+    ],
+  },
+]);
