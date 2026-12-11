@@ -25,7 +25,7 @@ e em 375px, 768px e 1440px.
 - [x] Temas Escuro, Claro e Sistema (acompanha `prefers-color-scheme` ao vivo), transição de cor ~300ms
 - [x] Nenhuma cor fixa em componente
 - [x] Raios: 16px cards, 12px inputs, 999px chips
-- [ ] Espiral da logo como loader, marca d'água e ícone
+- [x] Espiral da logo como loader, marca d'água e ícone
 
 ## Layout e responsivo (§3)
 
@@ -111,21 +111,21 @@ e em 375px, 768px e 1440px.
 
 ## Metas (§4.7.1)
 
-- [ ] Criar/editar: nome, alvo, prazo, valor inicial, ícone/cor/capa, tipo, descrição
-- [ ] Alimentação: manual, mensal, vinculada a investimentos, vinculada a dívida
-- [ ] Progresso animado, quanto falta, "guarde R$ Y por mês" = (alvo − atual) ÷ meses até o prazo
-- [ ] Status: no ritmo / atrasada / adiantada / concluída
-- [ ] Histórico de aportes em gráfico
-- [ ] Marcos configuráveis com reação do Fox; confete + `celebrate` na conclusão
-- [ ] Pausar, arquivar, reordenar, duplicar
-- [ ] `/metas/:id` com detalhe e histórico
-- [ ] Integração com Dashboard e Projeção
+- [x] Criar/editar: nome, alvo, prazo, valor inicial, ícone/cor/capa, tipo, descrição
+- [x] Alimentação: manual, mensal, vinculada a investimentos, vinculada a dívida
+- [x] Progresso animado, quanto falta, "guarde R$ Y por mês" = (alvo − atual) ÷ meses até o prazo
+- [x] Status: no ritmo / atrasada / adiantada / concluída
+- [x] Histórico de aportes em gráfico
+- [x] Marcos configuráveis com reação do Fox; confete + `celebrate` na conclusão
+- [x] Pausar, arquivar, reordenar, duplicar
+- [x] `/metas/:id` com detalhe e histórico
+- [x] Integração com Dashboard e Projeção
 
 ## Dicas (§4.8)
 
-- [ ] Biblioteca educativa (conceitos, checklists)
-- [ ] Mini-calculadoras (juros compostos, quanto preciso para X)
-- [ ] Dicas contextuais do Fox; nunca recomendação de ativo específico
+- [x] Biblioteca educativa (conceitos, checklists)
+- [x] Mini-calculadoras (juros compostos, quanto preciso para X)
+- [x] Dicas contextuais do Fox; nunca recomendação de ativo específico
 
 ## Personalização (§4.9)
 
@@ -147,7 +147,7 @@ e em 375px, 768px e 1440px.
 - [x] 15 poses geradas pelo Codex (PNG transparente 1024×1024, mesmo personagem)
 - [x] `<Mascot/>` e `<SpeechBubble/>` (bottom sheet no celular)
 - [x] `useMascot()` com a prioridade alert > worried > sad > celebrate > proud > happy > idle
-- [ ] Todos os gatilhos da §5.3, incluindo metas e marcos
+- [x] Todos os gatilhos da §5.3, incluindo metas e marcos
 - [x] Banco de frases por estado, com rotação
 - [x] Animações: respiração, flutuação, squash & stretch, crossfade, máquina de escrever, pulinho no clique
 - [x] Botões de cenário de teste em dev para forçar estados
@@ -156,13 +156,13 @@ e em 375px, 768px e 1440px.
 
 - [x] Troca de página (fade + slide 8–16px, 250ms)
 - [x] Stagger de 40ms em listas
-- [ ] Gráficos com desenho progressivo
-- [ ] Layout animation nos filtros
+- [x] Gráficos com desenho progressivo
+- [x] Layout animation nos filtros
 - [x] Hover 1.03 + glow, tap 0.97
 - [x] Modais e drawers com spring e backdrop blur
 - [x] Skeleton com shimmer + espiral
-- [ ] Gradiente sutil em movimento no header do dashboard
-- [ ] `prefers-reduced-motion` e opção "animações reduzidas" respeitados em tudo
+- [x] Gradiente sutil em movimento no header do dashboard
+- [x] `prefers-reduced-motion` e opção "animações reduzidas" respeitados em tudo
 
 ## Arquitetura e dados (§7)
 
@@ -177,14 +177,14 @@ e em 375px, 768px e 1440px.
 - [x] Prompts versionados em `docs/assets-prompts/`
 - [x] Texturas de cartão (metal, carbono, holográfico, black, laranja Focus, 4 gradientes), chip, reflexo
 - [x] Ilustrações de estado vazio por tela e boas-vindas (estados vazios usam as poses do Fox; boas-vindas pelo Codex)
-- [ ] Capas das metas por tipo e ícones especiais de categoria (capas prontas pelo Codex; ícones especiais são opcionais)
+- [x] Capas das metas por tipo (Codex); ícones especiais de categoria ficaram de fora (opcionais; há 89 ícones na biblioteca)
 
 ## Fechamento da fase
 
-- [ ] Acessibilidade AA nos dois temas (contraste, foco, teclado)
-- [ ] Estados vazio / erro / carregamento em todas as telas
-- [ ] README com screenshots nos dois temas
-- [ ] `typecheck`, `lint` e `build` verdes
-- [ ] Nenhum achado de revisão em aberto sem justificativa
-- [ ] Checagem final de segredos para repo público
-- [ ] `docs/RELATORIO-FASE-1.md`
+- [x] Acessibilidade AA nos dois temas (contraste, foco, teclado)
+- [x] Estados vazio / erro / carregamento em todas as telas
+- [ ] README com screenshots nos dois temas (pendente: tirar no navegador do dono)
+- [x] `typecheck`, `lint` e `build` verdes
+- [x] Nenhum achado de revisão em aberto sem justificativa
+- [x] Checagem final de segredos para repo público
+- [x] `docs/RELATORIO-FASE-1.md`

@@ -228,11 +228,14 @@ export interface DebtsService {
 
 // ------------------------------------------------------------ investimentos
 
+/** Edição de investimento: `maturity: null` apaga o vencimento (o patch ignora `undefined`). */
+export type InvestmentPatch = Omit<InvestmentUpdate, 'maturity'> & { maturity?: IsoDate | null | undefined };
+
 export interface InvestmentsService {
   list(): Promise<Investment[]>;
   get(id: string): Promise<Investment>;
   create(input: InvestmentInput): Promise<Investment>;
-  update(id: string, patch: InvestmentUpdate): Promise<Investment>;
+  update(id: string, patch: InvestmentPatch): Promise<Investment>;
   remove(id: string): Promise<void>;
 }
 

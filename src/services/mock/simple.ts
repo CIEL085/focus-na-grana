@@ -1,11 +1,27 @@
 /** Serviços pequenos: investimentos, dicas e configurações. */
 import type { Investment } from '@/types/entities';
-import { investmentInputSchema, investmentUpdateSchema, settingsUpdateSchema } from '@/types/schemas';
+import {
+  investmentBaseSchema,
+  investmentInputSchema,
+  investmentUpdateSchema,
+  settingsUpdateSchema,
+} from '@/types/schemas';
 
-import { ConflictError } from '../errors';
+import { ConflictError, ValidationError } from '../errors';
 import type { InvestmentsService, SettingsService, TipsService } from '../types';
 import { readState, run, writeState } from './store';
-import { applyPatch, findById, newId, parseInput, replaceById, withoutUndefined } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById, withoutUndefined } from './util';
+
+/** Na edição, `maturity: null` apaga o vencimento (o create continua sem aceitar null). */
+const investmentPatchSchema = investmentUpdateSchema.extend({
+  maturity: investmentBaseSchema.shape.maturity.unwrap().nullable().optional(),
+});
+
+function assertMaturity(i: Investment): void {
+  if (i.maturity !== undefined && i.maturity < i.date) {
+    throw new ValidationError([{ path: 'maturity', message: 'O vencimento não pode ser antes da data da aplicação.' }]);
+  }
+}
 
 export function createInvestmentsService(): InvestmentsService {
   return {
@@ -18,15 +34,18 @@ export function createInvestmentsService(): InvestmentsService {
         const data = parseInput(investmentInputSchema, input);
         const state = readState();
         const investment: Investment = { id: newId(), ...withoutUndefined(data) };
+        assertMaturity(investment);
         writeState({ ...state, investments: [...state.investments, investment] });
         return investment;
       }),
 
     update: (id, patch) =>
       run(() => {
-        const data = parseInput(investmentUpdateSchema, patch);
+        const data = parseInput(investmentPatchSchema, patch);
         const state = readState();
-        const next = applyPatch(findById(state.investments, id, 'Investimento'), data);
+        const patched = applyPatch(findById(state.investments, id, 'Investimento'), data);
+        const next = data.maturity === null ? omitKey(patched, 'maturity') : patched;
+        assertMaturity(next);
         writeState({ ...state, investments: replaceById(state.investments, next) });
         return next;
       }),

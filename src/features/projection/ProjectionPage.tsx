@@ -34,8 +34,9 @@ import { LoadError } from '@/features/cards/card-bits';
 import { Loadable, SectionCard } from '@/features/dashboard/bits';
 import { addMonthsToMonth, dateInMonth, monthLabel, monthLabelShort, monthOf, todayISO } from '@/lib/dates';
 import { formatBRL, formatBRLCompact } from '@/lib/money';
-import { variableAverageByCategory, type ProjectionResult } from '@/lib/projection';
+import { movesWallet, variableAverageByCategory, type ProjectionResult } from '@/lib/projection';
 import {
+  useAccounts,
   useCategories,
   useGoalsProgress,
   useProjection,
@@ -123,7 +124,7 @@ export function ProjectionPage() {
     body = (
       <>
         {/* No celular o simulador vem logo depois do gráfico; no desktop fica na coluna da direita */}
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <SectionCard
             title="Saldo acumulado"
             description="A partir da carteira de hoje, somando o que entra e tirando o que sai mês a mês."
@@ -376,15 +377,18 @@ function Simulator({
   const today = todayISO();
   const start = monthOf(today);
   const categories = useCategories();
+  const accounts = useAccounts();
   const transactions = useTransactions({ from: dateInMonth(addMonthsToMonth(start, -3), 1), to: today });
+  const loading = categories.isPending || transactions.isPending || accounts.isPending;
   const options = useMemo(() => {
-    if (!categories.data || !transactions.data) return [];
+    if (!categories.data || !transactions.data || !accounts.data) return [];
     const names = new Map(categories.data.map((c) => [c.id, c]));
-    return [...variableAverageByCategory(transactions.data, start)]
+    // Mesma média da projeção: conta fora da carteira (ex.: vale-refeição) não entra no corte.
+    return [...variableAverageByCategory(transactions.data.filter(movesWallet(accounts.data)), start)]
       .filter(([, avg]) => avg > 0)
       .map(([id, avg]) => ({ id, avg, name: names.get(id)?.name ?? 'Sem categoria', color: names.get(id)?.color }))
       .sort((a, b) => b.avg - a.avg);
-  }, [categories.data, transactions.data, start]);
+  }, [categories.data, transactions.data, accounts.data, start]);
   const selected = options.find((o) => o.id === draft.categoryId);
   const cutValue = selected ? Math.round((selected.avg * draft.cutPercent) / 100) : 0;
 
@@ -410,11 +414,7 @@ function Simulator({
               }}
             >
               <SelectTrigger>
-                <SelectValue
-                  placeholder={
-                    categories.isPending || transactions.isPending ? 'Carregando categorias…' : 'Escolha a categoria'
-                  }
-                />
+                <SelectValue placeholder={loading ? 'Carregando categorias…' : 'Escolha a categoria'} />
               </SelectTrigger>
               <SelectContent>
                 {options.map((o) => (
@@ -433,7 +433,7 @@ function Simulator({
             step={5}
             disabled={!selected}
             description={
-              options.length === 0 && !categories.isPending && !transactions.isPending
+              options.length === 0 && !loading
                 ? 'Sem gastos variáveis nos últimos 3 meses para simular um corte.'
                 : selected
                   ? `Cerca de ${formatBRL(cutValue)} a menos por mês em ${selected.name}.`

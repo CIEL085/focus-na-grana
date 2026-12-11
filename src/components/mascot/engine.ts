@@ -44,7 +44,7 @@ export interface FoxSignals {
   cards: readonly { name: string; usedRatio: number }[];
   categoriesAboveAverage: readonly { name: string; total: Cents; average: Cents }[];
   /** Metas ativas ainda não concluídas, por prioridade. */
-  goals: readonly { name: string; pace: GoalPace; remaining: Cents; monthlyNeeded: Cents }[];
+  goals: readonly { name: string; pace: GoalPace; remaining: Cents; monthlyNeeded: Cents; deadlinePassed?: boolean }[];
   completedGoal: string | null;
   newInvestment: string | null;
   invoiceDueSoon: { cardName: string; amount: Cents; daysUntil: number } | null;
@@ -141,6 +141,7 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
       pace: g.pace,
       remaining: Math.max(0, g.target - g.current),
       monthlyNeeded: g.monthlyNeeded,
+      deadlinePassed: g.goal.deadline < d.today,
     })),
     completedGoal: completed?.goal.name ?? null,
     newInvestment: newest?.name ?? null,
@@ -149,6 +150,35 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
       : null,
     reserveMonths: reserveMonthsFrom(d.cashFlow, d.investments),
   };
+}
+
+/** Marcos já batidos e se a meta estava concluída, por id, para comparar com a próxima carga. */
+export type GoalMilestoneSnapshot = ReadonlyMap<string, { reached: readonly number[]; done: boolean }>;
+
+export const goalMilestoneSnapshot = (goals: readonly GoalProgress[]): GoalMilestoneSnapshot =>
+  new Map(goals.map((g) => [g.goal.id, { reached: g.milestonesReached, done: g.pace === 'done' }]));
+
+/**
+ * Marcos novos e conclusões das metas vinculadas (dívida ou investimentos) desde a carga anterior (§4.7.1).
+ * Manual e mensal ficam de fora: o diálogo de aporte já reage. Meta que não existia antes (importação, restaurar)
+ * não comemora; `before === null` é a primeira carga.
+ */
+export function linkedGoalAchievements(
+  before: GoalMilestoneSnapshot | null,
+  goals: readonly GoalProgress[],
+): { name: string; reached: number[]; completed: boolean }[] {
+  if (!before) return [];
+  const result: { name: string; reached: number[]; completed: boolean }[] = [];
+  for (const g of goals) {
+    if (g.goal.fundingMode !== 'linkedDebt' && g.goal.fundingMode !== 'linkedInvestments') continue;
+    if (g.goal.status === 'archived') continue;
+    const prev = before.get(g.goal.id);
+    if (!prev) continue;
+    const reached = g.milestonesReached.filter((m) => !prev.reached.includes(m));
+    const completed = g.pace === 'done' && !prev.done;
+    if (reached.length > 0 || completed) result.push({ name: g.goal.name, reached, completed });
+  }
+  return result;
 }
 
 export function deriveFoxState(s: FoxSignals): MascotState {
@@ -222,7 +252,9 @@ export function foxSituationTips(s: FoxSignals): string[] {
   const behind = s.goals.find((g) => g.pace === 'behind');
   if (behind) {
     tips.push(
-      `A meta ${behind.name} ficou um pouco para trás: guardar ${formatBRL(behind.monthlyNeeded)} por mês coloca ela no ritmo.`,
+      behind.deadlinePassed
+        ? `O prazo da meta ${behind.name} passou e faltam ${formatBRL(behind.remaining)}. Que tal escolher uma data nova?`
+        : `A meta ${behind.name} ficou um pouco para trás: guardando ${formatBRL(behind.monthlyNeeded)} por mês você ainda chega no prazo.`,
     );
   }
   if (s.previousMonthBalance !== null && s.previousMonthBalance < 0) {

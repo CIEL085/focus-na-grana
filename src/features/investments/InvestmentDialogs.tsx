@@ -19,9 +19,11 @@ import {
   toast,
 } from '@/components/ui';
 import { ResponsiveDialogContent } from '@/features/cards/ResponsiveDialogContent';
+import { messageOf } from '@/features/customize/customize-view';
+import { ErrorBox } from '@/features/customize/ErrorBox';
 import { todayISO } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
-import { ServiceError, ValidationError } from '@/services/errors';
+import { ValidationError } from '@/services/errors';
 import { useCreateInvestment, useRemoveInvestment, useUpdateInvestment } from '@/services/queries';
 import { useMascot } from '@/stores/mascot';
 import type { Investment, InvestmentType, Liquidity } from '@/types/entities';
@@ -34,17 +36,6 @@ import {
   validateInvestmentForm,
   type InvestmentFormValues,
 } from './investments-view';
-
-const messageOf = (error: unknown) =>
-  error instanceof ServiceError ? error.message : 'Não deu para salvar agora. Tente de novo em instantes.';
-
-function ErrorBox({ message }: { message: string | null }) {
-  return message ? (
-    <p role="alert" className="text-danger-text bg-danger/12 rounded-input px-3 py-2 text-sm leading-relaxed">
-      {message}
-    </p>
-  ) : null;
-}
 
 const resolver: Resolver<InvestmentFormValues> = (values) => {
   const result = validateInvestmentForm(values);
@@ -105,7 +96,9 @@ function InvestmentForm({ investment, onSaved }: { investment: Investment | unde
     setFormError(null);
     try {
       if (investment) {
-        await update.mutateAsync({ id: investment.id, patch: result.input });
+        // null apaga o vencimento na edição (o patch ignora undefined).
+        const maturity = form.maturity === '' ? null : form.maturity;
+        await update.mutateAsync({ id: investment.id, patch: { ...result.input, maturity } });
         toast({ tone: 'success', title: 'Investimento atualizado', description: form.name });
       } else {
         await create.mutateAsync(result.input);

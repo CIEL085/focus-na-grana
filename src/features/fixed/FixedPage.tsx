@@ -311,8 +311,8 @@ function BillsCalendar({
 
   return (
     <>
-      {/* Desktop/tablet: grade do mês com os vencimentos de cada dia */}
-      <Card className="hidden overflow-hidden md:block">
+      {/* Desktop: grade do mês com os vencimentos de cada dia */}
+      <Card className="hidden overflow-hidden lg:block">
         <table className="w-full table-fixed border-collapse text-sm">
           <caption className="sr-only">Vencimentos de {monthLabel(month)}</caption>
           <thead>
@@ -373,8 +373,8 @@ function BillsCalendar({
         </table>
       </Card>
 
-      {/* Celular: lista por dia */}
-      <div className="flex flex-col gap-4 md:hidden">
+      {/* Celular e tablet: lista por dia (na grade de 768 px os nomes cortam) */}
+      <div className="flex flex-col gap-4 lg:hidden">
         {ascending.map((group) => (
           <section key={group.date} aria-label={formatDate(group.date, "d 'de' MMMM")}>
             <h3

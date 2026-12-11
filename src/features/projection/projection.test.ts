@@ -26,7 +26,7 @@ const result = (balances: number[], start = 2026): ProjectionResult => {
 };
 
 type G = Parameters<typeof forecastGoals>[0][number];
-const goal = (over: Partial<G['goal']> & { current?: number; target?: number }): G => {
+const goal = (over: Partial<G['goal']> & { current?: number; target?: number; lastContributionDate?: string }): G => {
   const { current = 0, target = 1000, ...g } = over;
   return {
     current,
@@ -41,6 +41,7 @@ const goal = (over: Partial<G['goal']> & { current?: number; target?: number }):
       fundingMode: g.fundingMode ?? 'manual',
       monthlyContribution: g.monthlyContribution,
     },
+    ...(over.lastContributionDate !== undefined && { lastContributionDate: over.lastContributionDate }),
   };
 };
 
@@ -148,6 +149,27 @@ describe('metas no cenário', () => {
     if (!today) throw new Error('sem previsão');
     expect(goalForecastText(today, today, false)).toBe(
       'No ritmo de hoje, você bate a meta Viagem em fevereiro de 2026, dentro do prazo.',
+    );
+  });
+
+  it('aporte do mês já registrado não conta de novo no mês atual', () => {
+    const g = { fundingMode: 'monthly', monthlyContribution: 400, target: 1200, deadline: '2027-12-31' } as const;
+    const [paid] = forecastGoals([goal({ ...g, current: 400, lastContributionDate: '2026-12-05' })], '2026-12', 0);
+    expect(paid).toMatchObject({ kind: 'reach', month: '2027-02' });
+    const [notYet] = forecastGoals([goal({ ...g, current: 400, lastContributionDate: '2026-11-05' })], '2026-12', 0);
+    expect(notYet).toMatchObject({ kind: 'reach', month: '2027-01' });
+  });
+
+  it('meta mensal com prazo vencido diz que o aporte parou de contar', () => {
+    const [late] = forecastGoals(
+      [goal({ fundingMode: 'monthly', monthlyContribution: 20_000, target: 100_000, deadline: '2026-10-31' })],
+      '2026-12',
+      0,
+    );
+    expect(late).toMatchObject({ kind: 'never', funded: false, reason: 'deadlinePassed' });
+    if (!late) throw new Error('sem previsão');
+    expect(goalForecastText(late, late, false)).toBe(
+      'O prazo da meta Viagem já passou, então o aporte mensal dela parou de contar. Ajuste o prazo em Metas ou teste um aporte extra.',
     );
   });
 

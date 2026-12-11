@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { InvestmentInput, InvestmentUpdate } from '@/types/schemas';
+import type { InvestmentInput } from '@/types/schemas';
 
 import { services } from '../index';
+import type { InvestmentPatch } from '../types';
 import { invalidateMoney, queryKeys } from './keys';
 import { requireId } from './util';
 
@@ -29,7 +30,7 @@ export function useCreateInvestment() {
 export function useUpdateInvestment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { id: string; patch: InvestmentUpdate }) => services.investments.update(vars.id, vars.patch),
+    mutationFn: (vars: { id: string; patch: InvestmentPatch }) => services.investments.update(vars.id, vars.patch),
     onSuccess: () => invalidateMoney(queryClient),
   });
 }

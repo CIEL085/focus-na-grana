@@ -144,14 +144,21 @@ export function reserveMonthsLabel(months: number): string {
   return `${label} ${label === '1' ? 'mês' : 'meses'}`;
 }
 
+/** Meses como a tela mostra (1 casa). Reserva pequena, mas existente, aparece como 0,1 e não como 0. */
+export function roundReserveMonths(months: number): number {
+  return months > 0 ? Math.max(0.1, Math.round(months * 10) / 10) : months;
+}
+
 /** Frase educativa (genérica, sem recomendar produto) para os meses cobertos pela reserva. */
-export function reservePhrase(months: number | null): { tone: 'success' | 'warning' | 'info'; text: string } {
-  if (months === null) {
+export function reservePhrase(raw: number | null): { tone: 'success' | 'warning' | 'info'; text: string } {
+  if (raw === null) {
     return {
       tone: 'info',
       text: 'Assim que houver despesas registradas, eu calculo quantos meses a sua reserva cobre.',
     };
   }
+  // Compara com o mesmo número que o texto mostra, senão a frase contradiz o valor (5,96 → "6 meses").
+  const months = roundReserveMonths(raw);
   if (months === 0) {
     return {
       tone: 'info',

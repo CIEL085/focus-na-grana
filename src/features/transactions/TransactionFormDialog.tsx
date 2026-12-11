@@ -16,6 +16,13 @@ interface TransactionFormDialogProps {
   transaction?: Transaction | undefined;
 }
 
+/** Título de criação com a concordância certa ("Nova conta fixa"). */
+const NEW_TITLE: Record<TransactionKind, string> = {
+  variable: 'Novo gasto',
+  fixed: 'Nova conta fixa',
+  income: 'Novo ganho',
+};
+
 /** Dialog no desktop, BottomSheet no celular, com o formulário único de lançamento. */
 export function TransactionFormDialog({
   open,
@@ -28,7 +35,7 @@ export function TransactionFormDialog({
     ? `Editar ${KIND_LABEL[transaction.kind].toLowerCase()}`
     : allowKindChange
       ? 'Novo lançamento'
-      : `Novo ${KIND_LABEL[kind].toLowerCase()}`;
+      : NEW_TITLE[kind];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent size="lg">

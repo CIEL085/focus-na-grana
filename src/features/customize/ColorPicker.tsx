@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 
 import { cn, Input } from '@/components/ui';
 
-import { normalizeHex, readableInk, SUGGESTED_COLORS } from './color';
+import { fadingTheme, normalizeHex, readableInk, SUGGESTED_COLORS } from './color';
 
 interface ColorPickerProps {
   /** Sempre "#RRGGBB" válido. */
@@ -25,6 +25,7 @@ export function ColorPicker({ value, onChange, name, legend = 'Cor' }: ColorPick
     setText(value);
   }
   const invalid = normalizeHex(text) === null;
+  const fading = invalid ? null : fadingTheme(value);
 
   return (
     <fieldset className="flex flex-col gap-3">
@@ -72,7 +73,7 @@ export function ColorPicker({ value, onChange, name, legend = 'Cor' }: ColorPick
             autoComplete="off"
             className="tabular font-mono uppercase"
             aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? `${hexId}-erro` : undefined}
+            aria-describedby={invalid ? `${hexId}-erro` : fading ? `${hexId}-aviso` : undefined}
             onChange={(event) => {
               setText(event.target.value);
               const hex = normalizeHex(event.target.value);
@@ -89,6 +90,11 @@ export function ColorPicker({ value, onChange, name, legend = 'Cor' }: ColorPick
           {invalid ? (
             <p id={`${hexId}-erro`} className="text-danger-text mt-1 text-xs">
               Use o formato #RRGGBB, por exemplo #FF5722. Mantive a última cor válida.
+            </p>
+          ) : null}
+          {fading ? (
+            <p id={`${hexId}-aviso`} className="text-warning-text mt-1 text-xs">
+              Essa cor quase some no tema {fading}.
             </p>
           ) : null}
         </div>

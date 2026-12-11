@@ -14,6 +14,7 @@
  * Lançamentos de contas fora da carteira não entram (a projeção parte da carteira).
  */
 import type {
+  Account,
   AppData,
   Card,
   Cents,
@@ -74,6 +75,15 @@ export type ProjectionData = Pick<
 export const VARIABLE_AVERAGE_MONTHS = 3;
 
 type CardMap = ReadonlyMap<string, Card>;
+
+/**
+ * Lançamentos que mexem na carteira: no crédito (sem conta) ou em conta incluída na carteira e não arquivada.
+ * Mesmo critério da carteira inicial: o que entra ou sai de conta fora dela não muda a carteira.
+ */
+export function movesWallet(accounts: readonly Account[]): (tx: Transaction) => boolean {
+  const ids = new Set(accounts.filter((a) => a.includeInWallet && !a.archived).map((a) => a.id));
+  return (tx) => tx.accountId === undefined || ids.has(tx.accountId);
+}
 
 /**
  * Média mensal dos gastos variáveis por categoria nos `months` meses ANTERIORES a `beforeMonth`.
@@ -150,9 +160,8 @@ export function projectBalance(
   const months = Array.from({ length: count }, (_, i) => addMonthsToMonth(startMonth, i));
   const lastMonth = months[months.length - 1] ?? startMonth;
   const cards: CardMap = new Map(data.cards.map((c) => [c.id, c]));
-  const walletIds = new Set(data.accounts.filter((a) => a.includeInWallet && !a.archived).map((a) => a.id));
-  // Mesmo critério da carteira inicial: o que entra ou sai de conta fora dela não muda a carteira.
-  const outsideWallet = (tx: Transaction) => tx.accountId !== undefined && !walletIds.has(tx.accountId);
+  const inWallet = movesWallet(data.accounts);
+  const outsideWallet = (tx: Transaction) => !inWallet(tx);
 
   const income = new Map<YearMonth, Cents>();
   const expenses = new Map<YearMonth, Cents>();
@@ -286,8 +295,11 @@ export function projectBalance(
     if (goal.status !== 'active' || goal.fundingMode !== 'monthly' || !goal.monthlyContribution) continue;
     let missing = goal.targetAmount - goalCurrentAmount(goal, goalContext);
     const end = monthOf(goal.deadline);
+    // O aporte deste mês já registrado está no saldo das contas: não sai de novo.
+    const paidNow = data.goalContributions.some((c) => c.goalId === goal.id && monthOf(c.date) === startMonth);
     for (const m of months) {
       if (m > end || missing <= 0) break;
+      if (m === startMonth && paidNow) continue;
       const value = Math.min(goal.monthlyContribution, missing);
       add(expenses, m, value);
       missing -= value;

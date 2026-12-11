@@ -56,6 +56,7 @@ import {
   RESERVE_TARGET_MONTHS,
   reserveMonthsLabel,
   reservePhrase,
+  roundReserveMonths,
   returnOf,
   type EvolutionPoint,
   type Totals,
@@ -119,7 +120,7 @@ export function InvestmentsPage() {
           <h2 id="ativos" className="font-display text-lg font-semibold">
             Rentabilidade por ativo
           </h2>
-          <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((i) => (
               <StaggerItem key={i.id}>
                 <AssetCard
@@ -179,7 +180,7 @@ function Summary({ totals }: { totals: Totals }) {
   return (
     <Card className="overflow-hidden">
       <CardContent className="flex items-center gap-6">
-        <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-3">
+        <div className="grid min-w-0 flex-1 gap-4 lg:grid-cols-3">
           <div className="flex flex-col gap-1">
             <p className="text-muted text-sm">Valor atual</p>
             <CountUp
@@ -244,7 +245,7 @@ function AllocationDonut({ slices }: { slices: TypeSlice[] }) {
         {slices.map((s) => (
           <li key={s.type} className="flex items-center gap-2">
             <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} />
-            <span className="min-w-0 flex-1 truncate">{s.label}</span>
+            <span className="min-w-0 flex-1 break-words">{s.label}</span>
             <span className="tabular text-muted">{Math.round(s.share * 100)}%</span>
             <span className="tabular text-right font-medium">{formatBRL(s.total)}</span>
           </li>
@@ -269,7 +270,7 @@ function ReserveCard({ investments }: { investments: Investment[] }) {
         {(cashFlow) => {
           const months = reserveMonthsFrom(cashFlow, investments);
           const phrase = reservePhrase(months);
-          const value = months ?? 0;
+          const value = months === null ? 0 : roundReserveMonths(months);
           return (
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
               <ProgressRing

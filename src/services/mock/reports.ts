@@ -1,10 +1,23 @@
+import { z } from 'zod';
+
 import { leftoverStatus, monthSummary, netWorth, projectedLeftover, walletTotal } from '@/lib/balances';
 import { addMonthsToMonth, differenceInCalendarMonths, monthOf } from '@/lib/dates';
 import { expenseTotalsByCategory, projectBalance, upcomingBills } from '@/lib/projection';
 
 import type { CashFlowPoint, CategorySpending, MonthOverview, ReportsService } from '../types';
 import { readState, run, today } from './store';
-import { assertMonth } from './util';
+import { assertMonth, parseInput } from './util';
+
+const percent = z.number().min(0, { error: 'Corte entre 0 e 100%.' }).max(100, { error: 'Corte entre 0 e 100%.' });
+const extraCents = z
+  .int({ error: 'Informe o valor em centavos (número inteiro).' })
+  .min(0, { error: 'O valor não pode ser negativo.' });
+/** O cenário vem da tela: corte NaN ou valor fracionado estragaria todos os saldos da projeção. */
+const projectionScenarioSchema = z.object({
+  cortePorCategoria: z.record(z.string(), percent).optional(),
+  rendaExtraMensal: extraCents.optional(),
+  aporteExtraMensal: extraCents.optional(),
+});
 
 /** Até quantos meses à frente a projeção vai (o resumo de meses além disso fica sem sobra). */
 const MAX_PROJECTION_MONTHS = 60;
@@ -51,9 +64,14 @@ export function createReportsService(): ReportsService {
     netWorth: () => run(() => netWorth(readState())),
 
     projection: (months, scenario) =>
-      run(() =>
-        projectBalance(readState(), { today: today(), months: Math.min(MAX_PROJECTION_MONTHS, months), scenario }),
-      ),
+      run(() => {
+        if (scenario !== undefined) parseInput(projectionScenarioSchema, scenario);
+        return projectBalance(readState(), {
+          today: today(),
+          months: Math.min(MAX_PROJECTION_MONTHS, months),
+          scenario,
+        });
+      }),
 
     categorySpending: (endMonth, months = 6) =>
       run(() => {

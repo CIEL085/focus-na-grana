@@ -12,6 +12,7 @@ import {
   DialogTitle,
   Input,
   toast,
+  useTheme,
 } from '@/components/ui';
 import { ResponsiveDialogContent } from '@/features/cards/ResponsiveDialogContent';
 import { ErrorBox } from '@/features/customize/ErrorBox';
@@ -20,8 +21,15 @@ import { todayISO } from '@/lib/dates';
 import { resetMockData } from '@/services/dev';
 import { useExportData } from '@/services/queries';
 import { useMascot } from '@/stores/mascot';
+import { useUiPreferences } from '@/stores/ui-preferences';
 
-import { exportFileName, isResetConfirmed, RESET_CONFIRM_WORD, serializeExport } from './settings-view';
+import {
+  exportFileName,
+  isResetConfirmed,
+  RESET_CONFIRM_WORD,
+  serializeExport,
+  withUiPreferences,
+} from './settings-view';
 
 /** Gera o arquivo no navegador e dispara o download (nada sai da máquina). */
 function downloadText(fileName: string, text: string) {
@@ -38,13 +46,16 @@ function downloadText(fileName: string, text: string) {
 /** Exportar em JSON e restaurar os dados de exemplo (com confirmação forte). */
 export function DataSection() {
   const exportData = useExportData();
+  const { preference } = useTheme();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   async function onExport() {
     try {
       const data = await exportData.mutateAsync();
       const today = todayISO();
-      downloadText(exportFileName(today), serializeExport(data, new Date().toISOString()));
+      // getState: lê as preferências na hora, sem assinar o store
+      const full = withUiPreferences(data, preference, useUiPreferences.getState());
+      downloadText(exportFileName(today), serializeExport(full, new Date().toISOString()));
       toast({ tone: 'success', title: 'Dados exportados', description: `Arquivo ${exportFileName(today)} baixado.` });
     } catch {
       toast({ tone: 'danger', title: 'Não deu para exportar agora', description: 'Tente de novo em instantes.' });

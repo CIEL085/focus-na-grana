@@ -253,4 +253,25 @@ export const DEFAULT_TIPS: Tip[] = [
     ['hábitos', 'carteira'],
     'counting',
   ),
+  tip(
+    22,
+    'Juros compostos também jogam contra',
+    'A mesma conta que faz o dinheiro investido crescer faz uma dívida crescer quando ela fica rolando. Por isso quitar ou renegociar dívidas caras costuma vir antes de investir: é um "rendimento" garantido.',
+    ['juros compostos', 'dívidas'],
+    'thinking',
+  ),
+  tip(
+    23,
+    'Prazo, risco e retorno andam juntos',
+    'Em geral, quem busca mais retorno aceita mais oscilação ou prazos maiores. Antes de escolher onde aplicar, defina para quando é o dinheiro: objetivo de curto prazo combina com previsibilidade; de longo prazo tolera mais variação.',
+    ['renda fixa', 'renda variável', 'risco'],
+    'thinking',
+  ),
+  tip(
+    24,
+    'Diversificar não é só ter muitos produtos',
+    'Vários investimentos que reagem do mesmo jeito às mesmas notícias não diversificam de verdade. O que reduz o risco é combinar coisas com comportamentos diferentes, prazos diferentes e emissores diferentes.',
+    ['diversificação', 'risco'],
+    'investing',
+  ),
 ];

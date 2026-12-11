@@ -1,4 +1,5 @@
 import { ListFilter, Plus, Search } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useDeferredValue, useState } from 'react';
 
 import { FOX_POSES } from '@/components/mascot/fox-poses';
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  springs,
 } from '@/components/ui';
 import { LoadError } from '@/features/cards/card-bits';
 import { groupByDay } from '@/features/cards/card-view';
@@ -125,7 +127,7 @@ export function VariablePage() {
         <EmptyState
           illustration={<img src={FOX_POSES.sleeping} alt="" className="w-40" />}
           title={`Nenhum gasto em ${monthLabel(month)}`}
-          description="Lance o primeiro e eu já começo a organizar por dia e categoria. Dica: a tecla N abre o lançamento rápido."
+          description="Lance o primeiro e eu já começo a organizar por dia e categoria. Dica: o botão + (ou a tecla N no computador) abre o lançamento rápido."
           action={
             <Button icon={<Plus />} onClick={openCreate}>
               Lançar um gasto
@@ -181,7 +183,7 @@ export function VariablePage() {
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-48 flex-1">
+          <div className="min-w-60 flex-1">
             <label htmlFor="busca-gastos" className="sr-only">
               Buscar por descrição ou tag
             </label>
@@ -330,27 +332,39 @@ export function VariablePage() {
 
         {chips.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
-            {chips.map((chip) => (
-              <Chip
-                key={chip.key}
+            <AnimatePresence initial={false} mode="popLayout">
+              {chips.map((chip) => (
+                <motion.div
+                  key={chip.key}
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={springs.snappy}
+                >
+                  <Chip
+                    size="sm"
+                    removeLabel={`Tirar o filtro ${chip.label}`}
+                    onRemove={() => {
+                      setFilters(chip.without);
+                    }}
+                  >
+                    {chip.label}
+                  </Chip>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            <motion.div layout transition={springs.snappy}>
+              <Button
+                variant="ghost"
                 size="sm"
-                removeLabel={`Tirar o filtro ${chip.label}`}
-                onRemove={() => {
-                  setFilters(chip.without);
+                onClick={() => {
+                  setFilters(EMPTY_FILTERS);
                 }}
               >
-                {chip.label}
-              </Chip>
-            ))}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFilters(EMPTY_FILTERS);
-              }}
-            >
-              Limpar tudo
-            </Button>
+                Limpar tudo
+              </Button>
+            </motion.div>
           </div>
         ) : null}
       </Card>

@@ -128,7 +128,7 @@ function CardDetail({ usage }: { usage: CardUsage }) {
                   className="font-display tabular text-2xl font-semibold"
                 />
               </div>
-              <LimitUsage usage={usage} />
+              <LimitUsage usage={usage} compact />
               <p className="text-muted text-xs">
                 Limite total {formatBRL(card.limit)}. Parcelas futuras de compras já feitas também ocupam o limite.
               </p>

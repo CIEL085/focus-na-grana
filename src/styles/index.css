@@ -90,6 +90,8 @@
 
   html {
     caret-color: var(--brand-500);
+    /* Topbar sticky (h-16): campo focado ou rolado até não fica escondido atrás dela */
+    scroll-padding-top: calc(4rem + env(safe-area-inset-top) + 0.5rem);
     scrollbar-color: var(--border-control) transparent;
   }
 
