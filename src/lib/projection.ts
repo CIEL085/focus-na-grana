@@ -5,11 +5,13 @@
  * - o que já está lançado e ainda não foi pago/recebido (fixas, parcelas de dívidas, receitas previstas),
  *   inclusive contas atrasadas de meses anteriores, que entram no mês atual;
  * - faturas de cartão não pagas, no mês do vencimento (parcelas futuras incluídas);
- * - recorrências (`recurrence`) repetidas depois do último lançamento da série;
+ * - recorrências (`recurrence`) repetidas depois do último lançamento da série (no crédito, no vencimento da fatura);
  * - parcelas de dívidas depois da última lançada, até a última parcela;
- * - média dos gastos variáveis dos 3 meses anteriores (no mês atual, só a fração de dias que falta);
- * - aportes mensais previstos das metas `monthly` ativas, até o mês do prazo;
+ * - média dos gastos variáveis dos 3 meses anteriores (no mês atual, só a fração de dias que falta); a parte
+ *   do crédito entra no vencimento da fatura em que cada dia cairia;
+ * - aportes mensais previstos das metas `monthly` ativas, até o mês do prazo e só até completar o alvo;
  * - cenário opcional (simulador): corte % por categoria nos variáveis, renda extra e aporte extra mensais.
+ * Lançamentos de contas fora da carteira não entram (a projeção parte da carteira).
  */
 import type {
   AppData,
@@ -27,12 +29,20 @@ import { walletTotal } from './balances';
 import {
   addDaysISO,
   addMonthsToMonth,
+  dateInMonth,
   daysInMonth,
   differenceInCalendarMonths,
   differenceInDays,
   monthOf,
 } from './dates';
-import { dueDateOf, findInvoicePayment, invoiceMonthOfTransaction, isCreditTransaction } from './invoices';
+import { goalCurrentAmount } from './goals';
+import {
+  dueDateOf,
+  findInvoicePayment,
+  invoiceMonthForCard,
+  invoiceMonthOfTransaction,
+  isCreditTransaction,
+} from './invoices';
 
 export interface ProjectionScenario {
   /** Corte em % (0 a 100) nos gastos variáveis de cada categoria (`categoryId` → %). */
@@ -57,7 +67,7 @@ export interface ProjectionResult {
 
 export type ProjectionData = Pick<
   AppData,
-  'accounts' | 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments' | 'cards'
+  'accounts' | 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments' | 'cards' | 'goalContributions'
 > & { debts: readonly Debt[]; goals: readonly Goal[] };
 
 /** Quantos meses anteriores formam a média dos variáveis. */
@@ -67,23 +77,38 @@ type CardMap = ReadonlyMap<string, Card>;
 
 /**
  * Média mensal dos gastos variáveis por categoria nos `months` meses ANTERIORES a `beforeMonth`.
- * Compras parceladas ficam de fora: as parcelas delas já estão nas faturas futuras.
+ * Compras parceladas ficam de fora (as parcelas já estão nas faturas futuras), e as recorrentes também
+ * (a série já as projeta).
  */
 export function variableAverageByCategory(
   transactions: readonly Transaction[],
   beforeMonth: YearMonth,
   months = VARIABLE_AVERAGE_MONTHS,
 ): Map<string, Cents> {
+  return variableAverage(transactions, beforeMonth, months, (tx) => tx.categoryId);
+}
+
+function variableAverage(
+  transactions: readonly Transaction[],
+  beforeMonth: YearMonth,
+  months: number,
+  keyOf: (tx: Transaction) => string,
+): Map<string, Cents> {
   const from = addMonthsToMonth(beforeMonth, -months);
   const sums = new Map<string, Cents>();
   for (const tx of transactions) {
-    if (tx.kind !== 'variable' || (tx.installment?.total ?? 1) > 1) continue;
+    if (tx.kind !== 'variable' || (tx.installment?.total ?? 1) > 1 || tx.recurrence) continue;
     const m = monthOf(tx.date);
     if (m < from || m >= beforeMonth) continue;
-    sums.set(tx.categoryId, (sums.get(tx.categoryId) ?? 0) + tx.amount);
+    const key = keyOf(tx);
+    sums.set(key, (sums.get(key) ?? 0) + tx.amount);
   }
-  return new Map([...sums].map(([id, sum]) => [id, Math.round(sum / months)]));
+  return new Map([...sums].map(([key, sum]) => [key, Math.round(sum / months)]));
 }
+
+/** Mês do vencimento da fatura em que cai uma compra feita em `date` no cartão. */
+const creditDueMonth = (card: Card, date: IsoDate): YearMonth =>
+  monthOf(dueDateOf(card, invoiceMonthForCard(date, card)));
 
 /** Mês em que a despesa pesa no caixa: crédito no vencimento da fatura, o resto na data do lançamento. */
 function cashMonth(tx: Transaction, cards: CardMap): YearMonth | null {
@@ -125,6 +150,9 @@ export function projectBalance(
   const months = Array.from({ length: count }, (_, i) => addMonthsToMonth(startMonth, i));
   const lastMonth = months[months.length - 1] ?? startMonth;
   const cards: CardMap = new Map(data.cards.map((c) => [c.id, c]));
+  const walletIds = new Set(data.accounts.filter((a) => a.includeInWallet && !a.archived).map((a) => a.id));
+  // Mesmo critério da carteira inicial: o que entra ou sai de conta fora dela não muda a carteira.
+  const outsideWallet = (tx: Transaction) => tx.accountId !== undefined && !walletIds.has(tx.accountId);
 
   const income = new Map<YearMonth, Cents>();
   const expenses = new Map<YearMonth, Cents>();
@@ -136,7 +164,7 @@ export function projectBalance(
 
   // 1. Lançados e não pagos fora do crédito. Despesa atrasada ainda vai sair: entra no mês atual.
   for (const tx of data.transactions) {
-    if (tx.status === 'paid' || isCreditTransaction(tx)) continue;
+    if (tx.status === 'paid' || isCreditTransaction(tx) || outsideWallet(tx)) continue;
     const m = monthOf(tx.date);
     if (tx.kind === 'income') {
       if (m >= startMonth) add(income, m, tx.amount);
@@ -162,23 +190,31 @@ export function projectBalance(
     add(expenses, monthOf(dueDateOf(card, month)), total);
   }
 
-  // 3. Recorrências: repete o último valor da série nos meses depois do último lançamento.
-  const series = new Map<string, Transaction>();
+  // 3. Recorrências: repete os lançamentos do último mês da série nos meses seguintes. Dois lançamentos com o
+  //    mesmo nome no mesmo mês são séries distintas; com um só por mês vale o valor mais recente (conta de luz).
+  const series = new Map<string, Transaction[]>();
   for (const tx of data.transactions) {
-    if (!tx.recurrence || tx.debtId !== undefined) continue;
+    if (!tx.recurrence || tx.debtId !== undefined || outsideWallet(tx)) continue;
     const key = `${tx.kind}|${tx.categoryId}|${tx.description.trim().toLowerCase()}`;
     const latest = series.get(key);
-    if (!latest || tx.date > latest.date) series.set(key, tx);
+    const latestMonth = latest?.[0] ? monthOf(latest[0].date) : '';
+    if (!latest || monthOf(tx.date) > latestMonth) series.set(key, [tx]);
+    else if (monthOf(tx.date) === latestMonth) latest.push(tx);
   }
-  for (const tx of series.values()) {
+  for (const tx of [...series.values()].flat()) {
     const last = monthOf(tx.date);
-    // Série sem lançamento desde antes do mês passado: parou.
-    if (last < addMonthsToMonth(startMonth, -1)) continue;
-    const end = tx.recurrence?.endDate === undefined ? null : monthOf(tx.recurrence.endDate);
+    const yearly = tx.recurrence?.frequency === 'yearly';
+    // Série sem lançamento há mais de um ciclo (desde antes do mês passado; na anual, do ano passado): parou.
+    if (last < addMonthsToMonth(startMonth, yearly ? -12 : -1)) continue;
+    const day = Number(tx.date.slice(8, 10));
+    const card = isCreditTransaction(tx) ? cards.get(tx.cardId ?? '') : undefined;
     for (const m of months) {
-      if (m <= last || (end !== null && m > end)) continue;
-      if (tx.recurrence?.frequency === 'yearly' && differenceInCalendarMonths(m, last) % 12 !== 0) continue;
-      add(tx.kind === 'income' ? income : expenses, m, tx.amount);
+      const k = differenceInCalendarMonths(m, last);
+      if (k <= 0 || (yearly && k % 12 !== 0)) continue;
+      const date = dateInMonth(m, day);
+      if (tx.recurrence?.endDate !== undefined && date > tx.recurrence.endDate) continue;
+      if (card) add(expenses, creditDueMonth(card, date), tx.amount);
+      else if (!isCreditTransaction(tx)) add(tx.kind === 'income' ? income : expenses, m, tx.amount);
     }
   }
 
@@ -210,24 +246,52 @@ export function projectBalance(
     }
   }
 
-  // 5. Variáveis pela média (com o corte do cenário); no mês atual, só os dias que faltam.
+  // 5. Variáveis pela média (com o corte do cenário); no mês atual, só os dias que faltam. A média é separada
+  //    por cartão: o gasto de cada dia no crédito entra no vencimento da fatura em que esse dia cairia.
   const cut = scenario?.cortePorCategoria ?? {};
   let variableMonthly = 0;
-  for (const [categoryId, avg] of variableAverageByCategory(data.transactions, startMonth)) {
+  const creditMonthly = new Map<Card, Cents>();
+  const averages = variableAverage(
+    data.transactions.filter((t) => !outsideWallet(t)),
+    startMonth,
+    VARIABLE_AVERAGE_MONTHS,
+    (t) => `${t.categoryId}|${isCreditTransaction(t) ? (t.cardId ?? '') : ''}`,
+  );
+  for (const [key, avg] of averages) {
+    const [categoryId = '', cardId = ''] = key.split('|');
     const percent = Math.min(Math.max(cut[categoryId] ?? 0, 0), 100);
-    variableMonthly += Math.round((avg * (100 - percent)) / 100);
+    const value = Math.round((avg * (100 - percent)) / 100);
+    const card = cards.get(cardId);
+    if (card) creditMonthly.set(card, (creditMonthly.get(card) ?? 0) + value);
+    else variableMonthly += value;
   }
-  const dim = daysInMonth(startMonth);
-  const daysLeft = dim - Number(today.slice(8, 10));
+  const todayDay = Number(today.slice(8, 10));
   for (const m of months) {
-    add(expenses, m, m === startMonth ? Math.round((variableMonthly * daysLeft) / dim) : variableMonthly);
+    const dim = daysInMonth(m);
+    const firstDay = m === startMonth ? todayDay + 1 : 1;
+    add(expenses, m, Math.round((variableMonthly * (dim - firstDay + 1)) / dim));
+    for (const [card, monthly] of creditMonthly) {
+      const daysByDue = new Map<YearMonth, number>();
+      for (let day = firstDay; day <= dim; day++) {
+        const due = creditDueMonth(card, dateInMonth(m, day));
+        daysByDue.set(due, (daysByDue.get(due) ?? 0) + 1);
+      }
+      for (const [due, n] of daysByDue) add(expenses, due, Math.round((monthly * n) / dim));
+    }
   }
 
-  // 6. Aportes mensais previstos das metas.
+  // 6. Aportes mensais previstos das metas, até o prazo e só o que falta para o alvo.
+  const goalContext = { contributions: data.goalContributions, investments: [], debts: data.debts };
   for (const goal of data.goals) {
     if (goal.status !== 'active' || goal.fundingMode !== 'monthly' || !goal.monthlyContribution) continue;
+    let missing = goal.targetAmount - goalCurrentAmount(goal, goalContext);
     const end = monthOf(goal.deadline);
-    for (const m of months) if (m <= end) add(expenses, m, goal.monthlyContribution);
+    for (const m of months) {
+      if (m > end || missing <= 0) break;
+      const value = Math.min(goal.monthlyContribution, missing);
+      add(expenses, m, value);
+      missing -= value;
+    }
   }
 
   // 7. Cenário: renda e aporte extras todo mês.
