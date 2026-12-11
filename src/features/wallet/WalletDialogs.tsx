@@ -476,6 +476,7 @@ export function TransferDialog({
               <Input
                 type="date"
                 value={date}
+                max={today}
                 onChange={(event) => {
                   setDate(event.target.value);
                 }}

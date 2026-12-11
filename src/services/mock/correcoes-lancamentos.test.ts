@@ -85,6 +85,17 @@ describe('payInvoice com o valor confirmado', () => {
   });
 });
 
+describe('transferência', () => {
+  it('data futura é recusada (não mexe no saldo de hoje)', async () => {
+    const error = await svc.accounts
+      .transfer({ fromAccountId: ACC.checking, toAccountId: ACC.savings, amount: 50_000, date: '2026-12-11' })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).issues[0]?.path).toBe('date');
+    expect(await svc.accounts.listTransfers()).not.toContainEqual(expect.objectContaining({ date: '2026-12-11' }));
+  });
+});
+
 describe('update com accountId null', () => {
   it('"Escolho quando pagar" tira a conta do lançamento pendente', async () => {
     const [tx] = await svc.transactions.create(pending);

@@ -104,12 +104,16 @@ export function createAccountsService(): AccountsService {
         const to = findById(state.accounts, data.toAccountId, 'Conta de destino');
         if (from.archived || to.archived)
           throw new ConflictError('Não é possível transferir de ou para uma conta arquivada.');
+        // Transferência muda o saldo na hora: agendar para o futuro mexeria na carteira de hoje.
+        const date = data.date ?? today();
+        if (date > today())
+          throw new ValidationError([{ path: 'date', message: 'A transferência não pode ter data futura.' }]);
         const transfer: Transfer = {
           id: newId(),
           fromAccountId: from.id,
           toAccountId: to.id,
           amount: data.amount,
-          date: data.date ?? today(),
+          date,
           ...(data.note !== undefined && data.note !== '' && { note: data.note }),
         };
         writeState({ ...state, transfers: [...state.transfers, transfer] });
