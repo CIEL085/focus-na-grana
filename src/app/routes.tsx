@@ -43,7 +43,7 @@ export const router = createBrowserRouter([
         path: 'metas/:id',
         lazy: async () => ({ Component: (await import('@/features/goals/GoalDetailPage')).GoalDetailPage }),
       },
-      { path: 'dicas', element: <PlaceholderPage title="Dicas" /> },
+      { path: 'dicas', lazy: async () => ({ Component: (await import('@/features/tips/TipsPage')).TipsPage }) },
       {
         path: 'personalizar',
         lazy: async () => ({ Component: (await import('@/features/customize/CustomizePage')).CustomizePage }),
