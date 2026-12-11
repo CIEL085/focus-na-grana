@@ -17,7 +17,8 @@
   --brand-600: #e64a19;
   /* Laranja para texto pequeno: no escuro o 500 já tem contraste */
   --brand-text: #ff7a45;
-  --on-brand: #ffffff;
+  /* Texto sobre o laranja: #0A0A0A dá 6,3:1 (AA). Branco só passa em texto grande (3,2:1). */
+  --on-brand: #0a0a0a;
 
   --bg-base: #0a0a0a;
   --bg-surface: #141414;
@@ -46,7 +47,8 @@
   --brand-600: #e64a19;
   /* §2.1: em texto pequeno sobre branco usar o 600 por contraste */
   --brand-text: #e64a19;
-  --on-brand: #ffffff;
+  /* Texto sobre o laranja: #0A0A0A dá 6,3:1 (AA). Branco só passa em texto grande (3,2:1). */
+  --on-brand: #0a0a0a;
 
   --bg-base: #fafaf9;
   --bg-surface: #ffffff;
@@ -72,8 +74,8 @@
   --radius-input: 12px;
   --radius-chip: 999px;
 
-  --font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
-  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Motion (§6): 150–400ms */
   --duration-fast: 150ms;
