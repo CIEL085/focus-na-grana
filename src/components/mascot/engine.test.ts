@@ -8,6 +8,8 @@ import {
   categoriesAboveAverage,
   deriveFoxState,
   foxSituationTips,
+  goalMilestoneSnapshot,
+  linkedGoalAchievements,
   type FoxEngineData,
   type FoxSignals,
 } from './engine';
@@ -283,5 +285,79 @@ describe('buildFoxSignals', () => {
       // reserva 900.000 / média 100.000
       reserveMonths: 9,
     });
+  });
+});
+
+describe('marcos de metas vinculadas', () => {
+  const linked = (
+    id: string,
+    fundingMode: Goal['fundingMode'],
+    reached: number[],
+    pace: GoalProgress['pace'] = 'onTrack',
+    status: Goal['status'] = 'active',
+  ): GoalProgress => ({
+    goal: {
+      id,
+      name: id,
+      targetAmount: 100_000,
+      initialAmount: 0,
+      deadline: '2027-12-31',
+      createdAt: '2026-01-01',
+      kind: 'custom',
+      icon: 'Star',
+      color: '#000000',
+      description: '',
+      fundingMode,
+      milestones: [25, 50, 75, 100],
+      priority: 1,
+      status,
+    },
+    current: 0,
+    target: 100_000,
+    progress: 0,
+    monthlyNeeded: 0,
+    pace,
+    milestonesReached: reached,
+  });
+
+  it('na primeira carga só guarda, sem comemorar', () => {
+    expect(linkedGoalAchievements(null, [linked('Carro', 'linkedDebt', [25, 50])])).toEqual([]);
+  });
+
+  it('reage ao marco novo de meta vinculada à dívida ou a investimentos', () => {
+    const before = goalMilestoneSnapshot([
+      linked('Carro', 'linkedDebt', [25, 50]),
+      linked('Reserva', 'linkedInvestments', []),
+    ]);
+    const after = [linked('Carro', 'linkedDebt', [25, 50, 75]), linked('Reserva', 'linkedInvestments', [25])];
+    expect(linkedGoalAchievements(before, after)).toEqual([
+      { name: 'Carro', reached: [75], completed: false },
+      { name: 'Reserva', reached: [25], completed: false },
+    ]);
+  });
+
+  it('conclusão comemora mesmo sem marco de 100%', () => {
+    const before = goalMilestoneSnapshot([linked('Carro', 'linkedDebt', [25, 50, 75])]);
+    const done = linked('Carro', 'linkedDebt', [25, 50, 75], 'done');
+    done.goal.milestones = [25, 50, 75];
+    expect(linkedGoalAchievements(before, [done])).toEqual([{ name: 'Carro', reached: [], completed: true }]);
+  });
+
+  it('ignora metas manuais/mensais (o aporte já reage), arquivadas e metas que não existiam antes', () => {
+    const before = goalMilestoneSnapshot([
+      linked('Manual', 'manual', []),
+      linked('Velha', 'linkedDebt', [], 'onTrack', 'archived'),
+    ]);
+    const after = [
+      linked('Manual', 'manual', [25]),
+      linked('Velha', 'linkedDebt', [25], 'onTrack', 'archived'),
+      linked('Importada', 'linkedDebt', [25, 50]),
+    ];
+    expect(linkedGoalAchievements(before, after)).toEqual([]);
+  });
+
+  it('sem mudança, nada a comemorar', () => {
+    const goals = [linked('Carro', 'linkedDebt', [25, 50, 75, 100], 'done')];
+    expect(linkedGoalAchievements(goalMilestoneSnapshot(goals), goals)).toEqual([]);
   });
 });

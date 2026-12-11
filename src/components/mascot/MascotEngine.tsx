@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 
+import { fireConfetti } from '@/features/goals/celebrate';
+import { milestoneMessage } from '@/features/goals/goals-view';
 import { todayISO } from '@/lib/dates';
 import {
   useCardUsage,
@@ -13,8 +15,16 @@ import {
 } from '@/services/queries';
 import { useMascotStore } from '@/stores/mascot';
 import { usePeriod } from '@/stores/period';
+import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
-import { buildFoxSignals, deriveFoxState, foxSituationTips } from './engine';
+import {
+  buildFoxSignals,
+  deriveFoxState,
+  foxSituationTips,
+  goalMilestoneSnapshot,
+  linkedGoalAchievements,
+  type GoalMilestoneSnapshot,
+} from './engine';
 
 /** Mesmos parâmetros do Dashboard, para as consultas saírem do mesmo cache. */
 export const ENGINE_FLOW_MONTHS = 6;
@@ -40,6 +50,8 @@ export function MascotEngine(): null {
   const setContextTips = useMascotStore((s) => s.setContextTips);
   const nextTip = useMascotStore((s) => s.nextTip);
   const hasReactionMessage = useMascotStore((s) => Boolean(s.reaction?.message));
+  const reactTo = useMascotStore((s) => s.reactTo);
+  const reduced = useReducedMotionEffective();
 
   const result = useMemo(() => {
     if (
@@ -89,6 +101,19 @@ export function MascotEngine(): null {
     announced.current = result.state;
     nextTip({ force: true });
   }, [result, hasReactionMessage, setDerivedState, setContextTips, nextTip]);
+
+  // Metas vinculadas avançam sem aporte (parcela paga, investimento que rende): os marcos são vistos aqui
+  const milestones = useRef<GoalMilestoneSnapshot | null>(null);
+  useEffect(() => {
+    if (!goals.data) return;
+    const achievements = linkedGoalAchievements(milestones.current, goals.data);
+    milestones.current = goalMilestoneSnapshot(goals.data);
+    const top = achievements.find((a) => a.completed) ?? achievements[0];
+    const message = top ? milestoneMessage(top.name, top.reached, top.completed) : null;
+    if (!top || !message) return;
+    reactTo('celebrate', message, 6000);
+    if (!reduced) void fireConfetti(top.completed);
+  }, [goals.data, reactTo, reduced]);
 
   return null;
 }
