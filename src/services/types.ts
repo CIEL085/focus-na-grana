@@ -245,6 +245,8 @@ export interface GoalProgress {
   /** no ritmo / atrasada / adiantada / concluída. */
   pace: GoalPace;
   milestonesReached: number[];
+  /** Data do aporte mais recente (só metas `manual`/`monthly`; ausente sem aportes). */
+  lastContributionDate?: IsoDate | undefined;
 }
 
 export interface AddContributionResult {

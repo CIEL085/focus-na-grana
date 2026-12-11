@@ -19,6 +19,7 @@ const calm: FoxSignals = {
   month: '2026-12',
   isCurrentMonth: true,
   overdue: { count: 0, amount: 0 },
+  overdueInvoices: [],
   firstNegativeMonth: null,
   leftover: 230_000,
   leftoverStatus: 'green',
@@ -51,6 +52,7 @@ describe('deriveFoxState: prioridade alert > worried > sad > celebrate > proud >
     ['cartão em 70% exatos não preocupa', { cards: [{ name: 'Inter', usedRatio: 0.7 }] }, 'idle'],
     ['conta atrasada', { cards: [{ name: 'Inter', usedRatio: 0.9 }], overdue: { count: 1, amount: 100 } }, 'alert'],
     ['saldo projetado negativo', { firstNegativeMonth: '2027-03' }, 'alert'],
+    ['fatura vencida', { overdueInvoices: [{ cardName: 'Nuvem', amount: 100 }] }, 'alert'],
     ['carteira não cobre o mês', { leftover: -1, leftoverStatus: 'red' }, 'alert'],
     ['mês passado, sem sobra prevista', { leftover: null, leftoverStatus: null }, 'idle'],
   ];
@@ -91,6 +93,20 @@ describe('foxSituationTips', () => {
     );
     expect(foxSituationTips({ ...calm, month: '2027-01', isCurrentMonth: false })[0]).toBe(
       brl('Sua carteira cobre as contas de janeiro de 2027 com folga de R$ 2.300,00.'),
+    );
+  });
+
+  it('separa contas atrasadas de fatura vencida', () => {
+    const tips = foxSituationTips({
+      ...calm,
+      overdue: { count: 2, amount: 41_890 },
+      overdueInvoices: [{ cardName: 'Nuvem Platinum', amount: 117_196 }],
+    });
+    expect(tips.slice(0, 2)).toEqual(
+      [
+        'Tem 2 contas atrasadas somando R$ 418,90. Bora resolver uma de cada vez?',
+        'A fatura do Nuvem Platinum venceu: R$ 1.171,96.',
+      ].map(brl),
     );
   });
 
@@ -210,6 +226,16 @@ describe('buildFoxSignals', () => {
         daysUntil: -9,
       },
       {
+        id: 'f0',
+        kind: 'invoice',
+        description: 'Fatura Nuvem',
+        dueDate: '2026-12-05',
+        amount: 117_196,
+        status: 'overdue',
+        daysUntil: -5,
+        cardId: 'c1',
+      },
+      {
         id: 'f1',
         kind: 'invoice',
         description: 'Fatura Nuvem',
@@ -225,10 +251,16 @@ describe('buildFoxSignals', () => {
     categories: [],
     goals: [
       progress(goal('Viagem', 'active', '2027-06-01'), 40_000, 'behind'),
-      progress(goal('Notebook', 'done', '2027-01-28'), 100_000, 'done'),
+      // Concluída há mais de 7 dias (último aporte em 05/11): já não comemora, mesmo com prazo longe
+      { ...progress(goal('Carro', 'done', '2027-05-01'), 100_000, 'done'), lastContributionDate: '2026-11-05' },
+      { ...progress(goal('Notebook', 'done', '2027-01-28'), 100_000, 'done'), lastContributionDate: '2026-12-08' },
       progress(goal('Antiga', 'done', '2026-01-01'), 100_000, 'done'),
     ],
-    investments: [investment('Reserva', '2026-12-05'), investment('Velho', '2026-01-01')],
+    investments: [
+      investment('Futuro', '2026-12-20'),
+      investment('Reserva', '2026-12-05'),
+      investment('Velho', '2026-01-01'),
+    ],
   };
 
   it('resume os dados nos sinais do motor', () => {
@@ -236,6 +268,7 @@ describe('buildFoxSignals', () => {
       month: '2026-12',
       isCurrentMonth: true,
       overdue: { count: 1, amount: 9_990 },
+      overdueInvoices: [{ cardName: 'Nuvem', amount: 117_196 }],
       firstNegativeMonth: null,
       leftover: 5_000,
       leftoverStatus: 'yellow',
@@ -247,8 +280,8 @@ describe('buildFoxSignals', () => {
       completedGoal: 'Notebook',
       newInvestment: 'Reserva',
       invoiceDueSoon: { cardName: 'Nuvem', amount: 50_000, daysUntil: 2 },
-      // reserva 600.000 / média 100.000
-      reserveMonths: 6,
+      // reserva 900.000 / média 100.000
+      reserveMonths: 9,
     });
   });
 });

@@ -492,6 +492,8 @@ describe('metas', () => {
     expect(done.newMilestones).toContain(100);
     expect(done.goal.goal.status).toBe('done');
     expect(done.goal.pace).toBe('done');
+    // A data do aporte que concluiu a meta é a base da janela de comemoração do Fox
+    expect(done.goal.lastContributionDate).toBe(TODAY);
     await expect(svc.goals.addContribution({ goalId: GOAL.trip, amount: 100 })).rejects.toBeInstanceOf(ConflictError);
   });
 
