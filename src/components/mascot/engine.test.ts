@@ -52,6 +52,7 @@ describe('deriveFoxState: prioridade alert > worried > sad > celebrate > proud >
     ['conta atrasada', { cards: [{ name: 'Inter', usedRatio: 0.9 }], overdue: { count: 1, amount: 100 } }, 'alert'],
     ['saldo projetado negativo', { firstNegativeMonth: '2027-03' }, 'alert'],
     ['carteira não cobre o mês', { leftover: -1, leftoverStatus: 'red' }, 'alert'],
+    ['mês passado, sem sobra prevista', { leftover: null, leftoverStatus: null }, 'idle'],
   ];
   it.each(cases)('%s', (_, patch, expected) => {
     expect(deriveFoxState({ ...calm, ...patch })).toBe(expected);
@@ -91,6 +92,18 @@ describe('foxSituationTips', () => {
     expect(foxSituationTips({ ...calm, month: '2027-01', isCurrentMonth: false })[0]).toBe(
       brl('Sua carteira cobre as contas de janeiro de 2027 com folga de R$ 2.300,00.'),
     );
+  });
+
+  it('mês passado não fala de folga: mostra o realizado', () => {
+    const tips = foxSituationTips({
+      ...calm,
+      month: '2026-06',
+      isCurrentMonth: false,
+      leftover: null,
+      leftoverStatus: null,
+      monthBalance: 50_000,
+    });
+    expect(tips).toEqual([brl('O saldo de junho de 2026 está no azul: R$ 500,00.')]);
   });
 
   it('nunca passa de 8 frases', () => {

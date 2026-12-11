@@ -19,10 +19,17 @@ const nbsp = (text: string) => text.replaceAll('R$ ', `R$${String.fromCharCode(1
 
 describe('dashboard-view', () => {
   it('frase do Fox no painel: folga ou quanto falta', () => {
-    expect(walletPhrase(230_000)).toBe(nbsp('Sua carteira cobre suas contas do mês com folga de R$ 2.300,00.'));
-    expect(walletPhrase(-38_000)).toBe(
+    expect(walletPhrase(230_000, 0)).toBe(nbsp('Sua carteira cobre suas contas do mês com folga de R$ 2.300,00.'));
+    expect(walletPhrase(-38_000, 0)).toBe(
       nbsp('Faltam R$ 380,00 para fechar o mês. Bora olhar juntos o que dá para ajustar?'),
     );
+  });
+
+  it('mês sem sobra prevista (passado): a frase fala do realizado, não de folga', () => {
+    expect(walletPhrase(null, 50_000)).toBe(
+      nbsp('Aqui não há sobra a prever: o saldo do mês (receitas menos despesas) é de R$ 500,00.'),
+    );
+    expect(walletPhrase(null, -20_000)).toBe(nbsp('As despesas do mês passaram as receitas em R$ 200,00.'));
   });
 
   it('barras da comparação são relativas à maior', () => {

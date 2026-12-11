@@ -24,8 +24,13 @@ export const LEFTOVER_META: Record<
   red: { tone: 'danger', label: 'Falta dinheiro', text: 'text-danger-text', bar: 'bg-danger' },
 };
 
-/** Frase do Fox no painel Carteira × Despesas. */
-export function walletPhrase(leftover: Cents): string {
+/** Frase do Fox no painel Carteira × Despesas. Sem sobra prevista (mês passado), fala do saldo realizado. */
+export function walletPhrase(leftover: Cents | null, monthBalance: Cents): string {
+  if (leftover === null) {
+    return monthBalance >= 0
+      ? `Aqui não há sobra a prever: o saldo do mês (receitas menos despesas) é de ${formatBRL(monthBalance)}.`
+      : `As despesas do mês passaram as receitas em ${formatBRL(-monthBalance)}.`;
+  }
   return leftover >= 0
     ? `Sua carteira cobre suas contas do mês com folga de ${formatBRL(leftover)}.`
     : `Faltam ${formatBRL(-leftover)} para fechar o mês. Bora olhar juntos o que dá para ajustar?`;

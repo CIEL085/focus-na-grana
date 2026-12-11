@@ -31,8 +31,9 @@ export interface FoxSignals {
   overdue: { count: number; amount: Cents };
   /** Primeiro mês com saldo projetado negativo. */
   firstNegativeMonth: YearMonth | null;
-  leftover: Cents;
-  leftoverStatus: LeftoverStatus;
+  /** Sobra prevista do mês (`null` em mês passado: não há o que prever). */
+  leftover: Cents | null;
+  leftoverStatus: LeftoverStatus | null;
   /** Receitas − despesas do mês. */
   monthBalance: Cents;
   previousMonthBalance: Cents | null;
@@ -135,7 +136,7 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
 }
 
 export function deriveFoxState(s: FoxSignals): MascotState {
-  if (s.overdue.count > 0 || s.firstNegativeMonth !== null || s.leftover < 0) return 'alert';
+  if (s.overdue.count > 0 || s.firstNegativeMonth !== null || (s.leftover ?? 0) < 0) return 'alert';
   if (cardsAtRisk(s).length > 0 || s.categoriesAboveAverage.length > 0 || s.goals.some((g) => g.pace === 'behind')) {
     return 'worried';
   }
@@ -170,7 +171,7 @@ export function foxSituationTips(s: FoxSignals): string[] {
       `Tem ${s.overdue.count} contas atrasadas somando ${formatBRL(s.overdue.amount)}. Bora resolver uma de cada vez?`,
     );
   }
-  if (s.leftover < 0) {
+  if (s.leftover !== null && s.leftover < 0) {
     tips.push(`Faltam ${formatBRL(-s.leftover)} para fechar as contas ${ofMonth}. Vamos ver juntos o que reorganizar?`);
   }
   if (s.firstNegativeMonth !== null) {
@@ -180,13 +181,13 @@ export function foxSituationTips(s: FoxSignals): string[] {
     const { cardName, amount, daysUntil } = s.invoiceDueSoon;
     tips.push(`A fatura do ${cardName} ${dueText(daysUntil)}: ${formatBRL(amount)}.`);
   }
-  if (s.leftoverStatus === 'yellow') {
+  if (s.leftover !== null && s.leftoverStatus === 'yellow') {
     tips.push(
       s.isCurrentMonth
         ? `Hoje estamos apertados: sobram ${formatBRL(s.leftover)} até o fim do mês.`
         : `As contas ${ofMonth} ficam apertadas: sobram ${formatBRL(s.leftover)}.`,
     );
-  } else if (s.leftoverStatus === 'green') {
+  } else if (s.leftover !== null && s.leftoverStatus === 'green') {
     tips.push(`Sua carteira cobre as contas ${ofMonth} com folga de ${formatBRL(s.leftover)}.`);
   }
   for (const card of cardsAtRisk(s).slice(0, 2)) {
