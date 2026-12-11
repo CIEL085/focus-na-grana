@@ -2,6 +2,16 @@
 @import './tokens.css';
 
 /* Variante dark: do Tailwind segue o data-theme, não a mídia (o tema "Sistema" já é resolvido no data-theme) */
+/* Animação reduzida: preferência do sistema OU do app (<html data-motion="reduce">, gravado pelo app) */
+@custom-variant reduce-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-motion='reduce'], [data-motion='reduce'] *) {
+    @slot;
+  }
+}
+
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme inline {
@@ -23,6 +33,12 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-danger-text: var(--danger-text);
+  --color-info-text: var(--info-text);
+  --color-border-control: var(--border-control);
+  --color-scrim: var(--scrim);
 
   --radius-card: var(--radius-card);
   --radius-input: var(--radius-input);
@@ -68,6 +84,15 @@
     font-family: var(--font-display);
   }
 
+  ::selection {
+    background-color: color-mix(in srgb, var(--brand-500) 28%, transparent);
+  }
+
+  html {
+    caret-color: var(--brand-500);
+    scrollbar-color: var(--border-control) transparent;
+  }
+
   :focus-visible {
     outline: 2px solid var(--brand-500);
     outline-offset: 2px;
@@ -83,4 +108,9 @@
   html.theme-transition * {
     transition: none !important;
   }
+}
+
+html[data-motion='reduce'].theme-transition,
+html[data-motion='reduce'].theme-transition * {
+  transition: none !important;
 }

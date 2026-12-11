@@ -38,9 +38,13 @@ Complementa o `docs/PLANEJAMENTO.md`. Se algo aqui conflitar com o planejamento,
   `border-border`, `text-primary`, `text-muted`, `bg-brand-500`, `text-brand-text`, `text-on-brand`, `text-success`,
   `text-warning`, `text-danger`, `text-info`, `shadow-card`, `shadow-elevated`, `shadow-glow`, `rounded-card`,
   `rounded-input`, `rounded-chip`, `font-display`, `tabular`. **Proibido hex/rgb fixo em componente.**
+- **Texto de status:** em texto (badge, toast, valores) use `text-success-text`, `text-warning-text`, `text-danger-text`,
+  `text-info-text` (AA nos dois temas, inclusive sobre fundo tingido 12%). `bg-success` etc. só para fundos, pontos e barras.
+- **Bordas de controles** (checkbox, switch, input): `border-border-control` (≥ 3:1). Camada de modal: `bg-scrim`.
 - **Texto sobre laranja:** `text-on-brand` (`#0A0A0A`). Branco sobre laranja só em texto grande (≥ 24px ou ≥ 19px bold).
-- **Motion:** 150–400ms, springs, stagger 40ms; respeitar `prefers-reduced-motion` **e** a preferência
-  "animações reduzidas" do app (`src/stores/ui-preferences.ts`).
+- **Motion:** 150–400ms, springs, stagger 40ms. Animação reduzida é efetiva quando o sistema pede
+  (`prefers-reduced-motion`) **ou** o app está em "reduzida" (`src/stores/ui-preferences.ts`); o app grava
+  `<html data-motion="reduce">` e o CSS usa a variante `reduce-motion:`. A preferência "normal" nunca anula a do sistema.
 - **Componentes base:** `src/components/ui/` (padrão shadcn/ui escrito à mão com `radix-ui`, `class-variance-authority`,
   `clsx`, `tailwind-merge`; helper `cn` em `src/components/ui/cn.ts`).
 
