@@ -112,7 +112,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const swatches = [
-  ['bg-base', 'Base'],
+  ['bg-canvas', 'Base'],
   ['bg-surface', 'Surface'],
   ['bg-elevated', 'Elevated'],
   ['bg-brand-200', 'Brand 200'],

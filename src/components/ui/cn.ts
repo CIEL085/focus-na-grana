@@ -4,6 +4,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 /**
  * O tailwind-merge precisa conhecer as classes dos tokens para não descartá-las por engano
  * (ex.: `shadow-glow` e `shadow-card` são sombras, `rounded-card` é raio, `text-on-brand` é cor).
+ * O fundo da página é `canvas`, não `base`: `text-base` é tamanho de fonte e não pode virar cor.
  */
 const twMerge = extendTailwindMerge({
   extend: {
@@ -15,7 +16,7 @@ const twMerge = extendTailwindMerge({
         'brand-600',
         'brand-text',
         'on-brand',
-        'base',
+        'canvas',
         'surface',
         'elevated',
         'border',
@@ -25,6 +26,12 @@ const twMerge = extendTailwindMerge({
         'warning',
         'danger',
         'info',
+        'success-text',
+        'warning-text',
+        'danger-text',
+        'info-text',
+        'border-control',
+        'scrim',
       ],
       radius: ['card', 'input', 'chip'],
       shadow: ['card', 'elevated', 'glow'],

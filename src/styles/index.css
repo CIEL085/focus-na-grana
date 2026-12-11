@@ -22,7 +22,7 @@
   --color-brand-text: var(--brand-text);
   --color-on-brand: var(--on-brand);
 
-  --color-base: var(--bg-base);
+  --color-canvas: var(--bg-base);
   --color-surface: var(--bg-surface);
   --color-elevated: var(--bg-elevated);
   --color-border: var(--border);
