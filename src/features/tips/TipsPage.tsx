@@ -30,9 +30,11 @@ export function TipsPage() {
         title="Dicas"
         description="Conceitos, checklists e calculadoras para decidir com mais calma, no seu ritmo."
       />
-      <ForYou tips={tips.data} onOpen={openTip} />
+      {/* Com a consulta em erro a seção some (a biblioteca abaixo já mostra o erro), em vez de carregar para sempre */}
+      <ForYou tips={tips.isError ? [] : tips.data} onOpen={openTip} />
       <Tabs defaultValue="biblioteca" className="flex flex-col gap-5">
-        <TabsList aria-label="Seções de dicas" className="overflow-y-hidden">
+        {/* No celular só o texto: com os ícones as três abas não cabem e 'Calculadoras' fica cortada */}
+        <TabsList aria-label="Seções de dicas" className="overflow-y-hidden max-sm:[&_svg]:hidden">
           <TabsTrigger value="biblioteca">
             <Library aria-hidden /> Biblioteca
           </TabsTrigger>

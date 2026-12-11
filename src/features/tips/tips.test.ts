@@ -75,6 +75,10 @@ describe('quanto guardar por mês', () => {
     expect(monthlyToReach(100_000, 12, rate, 100_000)).toBe(0);
     expect(monthlyToReach(200_000, 12, rate, 50_000)).toBeLessThan(monthlyToReach(200_000, 12, 0, 50_000));
   });
+
+  it('taxa tão pequena que não rende em ponto flutuante cai na conta sem rendimento', () => {
+    expect(monthlyToReach(1_000_000, 24, 1e-18)).toBe(monthlyToReach(1_000_000, 24, 0));
+  });
 });
 
 describe('reserva de emergência', () => {
@@ -152,6 +156,13 @@ describe('dicas para você', () => {
     expect(picks[0]?.reason).toMatch(/ainda não tem reserva/);
     expect(picks[1]?.reason).toMatch(/85%/);
     expect(picks[2]?.reason).toMatch(/2 metas/);
+  });
+
+  it('sem despesas para medir não afirma que falta reserva', () => {
+    const [pick] = tipsForYou(tips, { ...calm, reserveMonths: null });
+    expect(pick?.tip.id).toBe('r1');
+    expect(pick?.reason).not.toMatch(/não tem reserva/);
+    expect(pick?.reason).toMatch(/despesas registradas/);
   });
 
   it('completa com a segunda da situação e depois com as de base', () => {

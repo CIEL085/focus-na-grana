@@ -29,6 +29,7 @@ const RATE_UNITS = [
 ] as const;
 
 const MONEY_ERROR = 'Use um valor como 1.500,00.';
+const POSITIVE_ERROR = 'Informe um valor maior que zero.';
 const RATE_ERROR = 'Use um percentual de 0 a 100, como 0,8.';
 const MONTHS_ERROR = `Use um prazo de 1 a ${MAX_MONTHS} meses.`;
 
@@ -63,14 +64,19 @@ function MoneyField({
   value,
   onChange,
   description,
+  positive = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   description?: ReactNode;
+  /** O resultado depende de um valor maior que zero: vazio ou zero também vira erro destacado. */
+  positive?: boolean;
 }) {
+  const cents = readMoney(value);
+  const error = cents === null ? MONEY_ERROR : positive && cents === 0 ? POSITIVE_ERROR : undefined;
   return (
-    <FormField label={label} description={description} error={readMoney(value) === null ? MONEY_ERROR : undefined}>
+    <FormField label={label} description={description} error={error}>
       <Input
         inputMode="decimal"
         autoComplete="off"
@@ -175,6 +181,8 @@ function CompoundCalculator() {
     i0 !== null && m0 !== null && rp !== null && n !== null
       ? compoundInterest({ initial: i0, monthly: m0, ratePercent: rp, unit, months: n })
       : null;
+  // Taxa e prazo altos dão números sem sentido (e quebram o layout): melhor pedir para reduzir.
+  const tooBig = result !== null && result.final > Number.MAX_SAFE_INTEGER;
 
   return (
     <SectionCard
@@ -189,7 +197,9 @@ function CompoundCalculator() {
           <MonthsField label="Prazo" value={months} onChange={setMonths} />
         </div>
         <div className="flex min-w-0 flex-col gap-4" aria-live="polite">
-          {result ? (
+          {tooBig ? (
+            <p className="text-muted text-sm">O resultado fica grande demais para simular; reduza a taxa ou o prazo.</p>
+          ) : result ? (
             <>
               <dl className="grid gap-3 sm:grid-cols-3">
                 <Stat label="Valor final" value={formatBRL(result.final)} strong />
@@ -335,7 +345,7 @@ function GoalCalculator() {
           <dl className="grid gap-3 sm:grid-cols-2">
             <Stat label="Por mês, sem rendimento" value={formatBRL(without)} strong />
             <Stat
-              label={`Por mês, rendendo ${rate.trim()}% ${unit === 'month' ? 'a.m.' : 'a.a.'}`}
+              label={`Por mês, rendendo ${rate.trim().replace('%', '')}% ${unit === 'month' ? 'a.m.' : 'a.a.'}`}
               value={formatBRL(withRate)}
               strong
             />
@@ -351,9 +361,12 @@ function GoalCalculator() {
   }
 
   return (
-    <SectionCard title="Quanto guardar por mês" description="Para chegar a um valor em um prazo, com e sem rendimento.">
+    <SectionCard
+      title="Quanto guardar por mês"
+      description="Para chegar a um valor em um prazo, com e sem rendimento. Os aportes entram no fim de cada mês."
+    >
       <div className="grid gap-4 sm:grid-cols-2">
-        <MoneyField label="Quero juntar" value={target} onChange={setTarget} />
+        <MoneyField label="Quero juntar" value={target} onChange={setTarget} positive />
         <MonthsField label="Em quanto tempo" value={months} onChange={setMonths} />
         <MoneyField label="Já tenho guardado (opcional)" value={saved} onChange={setSaved} />
         <RateField label="Rendimento esperado" value={rate} unit={unit} onChange={setRate} onUnitChange={setUnit} />
@@ -440,8 +453,6 @@ function ReserveCalculator() {
         ) : null}
       </>
     );
-  } else if (expenses !== null && expensesText.trim() !== '') {
-    body = <p className="text-muted text-sm">Informe um valor de despesas maior que zero.</p>;
   }
 
   return (
@@ -450,7 +461,14 @@ function ReserveCalculator() {
       description="Despesas do mês × meses de proteção = o tamanho da sua reserva."
     >
       <div className="flex flex-col gap-4">
-        <MoneyField label="Despesas mensais" value={expensesText} onChange={setTyped} description={suggestion} />
+        <MoneyField
+          label="Despesas mensais"
+          value={expensesText}
+          onChange={setTyped}
+          description={suggestion}
+          // Enquanto a média carrega o campo fica vazio sem ser erro.
+          positive={!flow.isPending || typed !== null}
+        />
         <div className="flex flex-col gap-2">
           <span aria-hidden className="text-sm font-medium">
             Meses de proteção

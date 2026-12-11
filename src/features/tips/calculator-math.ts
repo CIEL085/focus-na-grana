@@ -69,8 +69,9 @@ export function compoundInterest({ initial, monthly, ratePercent, unit, months }
  * série de aportes, (alvo − inicial·(1+r)^n) · r / ((1+r)^n − 1). Arredonda para cima (o centavo a mais garante o alvo).
  */
 export function monthlyToReach(target: Cents, months: number, monthlyRate: number, initial: Cents = 0): Cents {
-  if (monthlyRate <= 0) return Math.max(0, Math.ceil((target - initial) / months));
   const growth = Math.pow(1 + monthlyRate, months);
+  // growth === 1: taxa tão pequena que (1 + r) vira 1 em ponto flutuante (dividiria por zero).
+  if (monthlyRate <= 0 || growth === 1) return Math.max(0, Math.ceil((target - initial) / months));
   const missing = target - initial * growth;
   if (missing <= 0) return 0;
   return Math.ceil((missing * monthlyRate) / (growth - 1));

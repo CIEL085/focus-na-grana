@@ -129,10 +129,13 @@ export function tipsForYou(tips: readonly Tip[], status: UserStatus, count = 3):
   if (status.reserveMonths === null || status.reserveMonths < RESERVE_LOW_MONTHS) {
     wants.push({
       tag: 'reserva',
+      // null = sem despesas para medir (a reserva pode existir); 0 = reserva zerada.
       reason:
-        status.reserveMonths === null || status.reserveMonths <= 0
-          ? 'Você ainda não tem reserva de emergência: um ótimo primeiro passo.'
-          : 'Sua reserva ainda cobre menos de 3 meses de despesas.',
+        status.reserveMonths === null
+          ? 'Ainda não há despesas registradas nos últimos meses para medir quantos meses sua reserva cobre.'
+          : status.reserveMonths <= 0
+            ? 'Você ainda não tem reserva de emergência: um ótimo primeiro passo.'
+            : 'Sua reserva ainda cobre menos de 3 meses de despesas.',
     });
   }
   if (status.maxCardRatio !== null && status.maxCardRatio > CARD_WORRY_RATIO) {
