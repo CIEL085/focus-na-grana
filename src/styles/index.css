@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Variante dark: do Tailwind segue o data-theme, não a mídia (o tema "Sistema" já é resolvido no data-theme) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-brand-200: var(--brand-200);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-text: var(--brand-text);
+  --color-on-brand: var(--on-brand);
+
+  --color-base: var(--bg-base);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-border: var(--border);
+  --color-primary: var(--text-primary);
+  --color-muted: var(--text-muted);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --radius-card: var(--radius-card);
+  --radius-input: var(--radius-input);
+  --radius-chip: var(--radius-chip);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-elevated: var(--shadow-elevated);
+  --shadow-glow: var(--glow-brand);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+  }
+
+  /* Troca de tema suave (~300ms). A classe é colocada só durante a troca, para não animar o carregamento. */
+  html.theme-transition,
+  html.theme-transition * {
+    transition:
+      background-color var(--duration-theme) ease,
+      border-color var(--duration-theme) ease,
+      color var(--duration-theme) ease,
+      fill var(--duration-theme) ease,
+      stroke var(--duration-theme) ease,
+      box-shadow var(--duration-theme) ease !important;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition,
+  html.theme-transition * {
+    transition: none !important;
+  }
+}

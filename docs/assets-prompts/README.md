@@ -17,7 +17,7 @@ usado, a data e o destino. Se uma imagem for refeita, o prompt novo entra como n
 
 ## Arquivos
 
-| Prompt | Saída |
-|---|---|
-| [mascot-idle.md](mascot-idle.md) | `src/assets/mascot/fox-idle.png` |
+| Prompt                                         | Saída                                        |
+| ---------------------------------------------- | -------------------------------------------- |
+| [mascot-idle.md](mascot-idle.md)               | `src/assets/mascot/fox-idle.png`             |
 | [card-laranja-focus.md](card-laranja-focus.md) | `src/assets/cards/texture-laranja-focus.png` |
