@@ -196,6 +196,8 @@ export interface TransactionsService {
   get(id: string): Promise<Transaction>;
   /** No crédito parcelado devolve uma transação por parcela. */
   create(input: TransactionInput): Promise<Transaction[]>;
+  /** Vários de uma vez (ex.: repetição): valida todos e grava numa operação só; se um falhar, nenhum é gravado. */
+  createMany(inputs: TransactionInput[]): Promise<Transaction[]>;
   update(id: string, patch: TransactionUpdate): Promise<Transaction>;
   remove(id: string, options?: RemoveTransactionOptions): Promise<void>;
   /** Marca como paga/recebida. Crédito não usa isto: pague a fatura. A data do lançamento (vencimento) não muda. */

@@ -230,7 +230,11 @@ export function checkTransactionRules(t: TransactionRuleFields, ctx: z.Refinemen
 }
 
 export const transactionInputSchema = transactionBaseSchema.superRefine(checkTransactionRules);
-export const transactionUpdateSchema = transactionBaseSchema.omit({ installments: true }).partial();
+/** No patch, `accountId: null` tira a conta (ex.: "Escolho quando pagar"); ausente = não mexe. */
+export const transactionUpdateSchema = transactionBaseSchema
+  .omit({ installments: true })
+  .partial()
+  .extend({ accountId: idSchema.nullable().optional() });
 export type TransactionInput = z.input<typeof transactionInputSchema>;
 export type TransactionUpdate = z.input<typeof transactionUpdateSchema>;
 

@@ -26,7 +26,7 @@ import {
   useAccounts,
   useCardUsage,
   useCategories,
-  useCreateTransaction,
+  useCreateTransactions,
   useUpdateTransaction,
 } from '@/services/queries';
 import { useMascot } from '@/stores/mascot';
@@ -35,9 +35,11 @@ import type { PaymentMethod, Transaction, TransactionKind } from '@/types/entiti
 import { EntityIcon } from './EntityIcon';
 import { TagPicker } from './TagPicker';
 import {
+  editedInstallmentPlan,
   emptyTransactionForm,
   expandRecurrence,
   installmentPlan,
+  transactionPatch,
   transactionToFormValues,
   validateTransactionForm,
   type Repeat,
@@ -83,7 +85,7 @@ export function TransactionForm({
 }: TransactionFormProps) {
   const mode = transaction ? 'edit' : 'create';
   const today = todayISO();
-  const create = useCreateTransaction();
+  const create = useCreateTransactions();
   const update = useUpdateTransaction();
   const categories = useCategories();
   const accounts = useAccounts();
@@ -111,7 +113,11 @@ export function TransactionForm({
   const amount = parseBRL(values.amount);
   const count = Number(values.installments) || 1;
   const plan =
-    isCredit && selectedCard && amount !== null ? installmentPlan(amount, count, values.date, selectedCard.card) : [];
+    !isCredit || !selectedCard || amount === null
+      ? []
+      : transaction
+        ? editedInstallmentPlan(transaction, amount, values.date, values.cardId, selectedCard.card)
+        : installmentPlan(amount, count, values.date, selectedCard.card);
 
   // Na edição não dá para trocar entre crédito e o resto (o serviço pede excluir e lançar de novo).
   const methodOptions: SegmentedOption<PaymentMethod>[] = (['pix', 'debit', 'cash', 'credit'] as const)
@@ -127,12 +133,12 @@ export function TransactionForm({
     try {
       if (transaction) {
         // Na edição o formulário nunca manda `installments` (parcelamento só vale no cadastro).
-        await update.mutateAsync({ id: transaction.id, patch: result.input });
+        await update.mutateAsync({ id: transaction.id, patch: transactionPatch(result.input) });
         toast({ tone: 'success', title: 'Lançamento atualizado', description: form.description });
       } else {
         const all = expandRecurrence(result.input, result.repeat, result.repeatUntil);
-        // Em sequência: se uma falhar, as anteriores ficam e o erro aparece aqui.
-        for (const input of all) await create.mutateAsync(input);
+        // Tudo de uma vez: se uma ocorrência falhar, nenhuma é gravada (reenviar não duplica).
+        await create.mutateAsync(all);
         toast({
           tone: 'success',
           title: isIncome ? 'Ganho lançado!' : 'Lançamento salvo!',
