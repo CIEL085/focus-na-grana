@@ -1,13 +1,18 @@
 /**
  * Roda um comando com as variáveis do `.env.local` carregadas (sem imprimir nenhum valor).
- * Uso: node scripts/with-env.mjs <comando> [args...]
+ * Uso: node scripts/with-env.mjs [--local] <comando> [args...]
+ * `--local` carrega por cima o `.env.supabase-local` (Supabase local no Docker do WSL, gerado por `supabase status`).
  * Os argumentos podem citar variáveis como `$SUPABASE_DB_URL`, expandidas aqui (funciona no Windows).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
+const argv = process.argv.slice(2);
+const local = argv[0] === '--local';
+if (local) argv.shift();
+
 const env = { ...process.env };
-for (const file of ['.env', '.env.local']) {
+for (const file of ['.env', '.env.local', ...(local ? ['.env.supabase-local'] : [])]) {
   if (!existsSync(file)) continue;
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
@@ -18,9 +23,9 @@ for (const file of ['.env', '.env.local']) {
   }
 }
 
-const [cmd, ...rest] = process.argv.slice(2);
+const [cmd, ...rest] = argv;
 if (!cmd) {
-  console.error('Uso: node scripts/with-env.mjs <comando> [args...]');
+  console.error('Uso: node scripts/with-env.mjs [--local] <comando> [args...]');
   process.exit(1);
 }
 const args = rest.map((a) =>

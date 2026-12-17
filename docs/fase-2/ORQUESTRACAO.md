@@ -8,16 +8,16 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 
 ## Decisões tomadas antes de começar (17/12/2026)
 
-| #   | Decisão                         | Resposta                                                                                               |
-| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1   | Onde fica a lógica              | CRUD direto no Supabase (REST + RLS), operações de várias linhas em RPC, cálculos em `src/lib`.        |
-| 2   | Tema × textura do cartão        | Só a textura. O campo `theme` sai do cartão (tipos, Zod, cadastro, mock) e não vai para o banco.       |
-| 4   | Modo demonstração               | `VITE_DATA_SOURCE=mock` (padrão sem `VITE_SUPABASE_URL`). Ver `src/services/config.ts`.                |
-| 6   | Ambientes                       | Sem Docker nesta máquina: um projeto Supabase remoto novo, dedicado ao app, faz o papel de dev/teste.  |
-| 8a  | Patrimônio e fatura aberta      | O patrimônio **desconta** a fatura aberta dos cartões.                                                 |
-| 8b  | "Fatura atual"                  | É a **próxima a vencer** (a mais antiga não paga cujo vencimento ainda não passou).                     |
-| 8c  | Recorrência                     | Gerar **12 ocorrências** continua valendo.                                                             |
-| 9   | Fuso horário                    | `America/Sao_Paulo` padrão, campo `timezone` nas Configurações.                                        |
+| #   | Decisão                    | Resposta                                                                                                                                                                                                                                         |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Onde fica a lógica         | CRUD direto no Supabase (REST + RLS), operações de várias linhas em RPC, cálculos em `src/lib`.                                                                                                                                                  |
+| 2   | Tema × textura do cartão   | Só a textura. O campo `theme` sai do cartão (tipos, Zod, cadastro, mock) e não vai para o banco.                                                                                                                                                 |
+| 4   | Modo demonstração          | `VITE_DATA_SOURCE=mock` (padrão sem `VITE_SUPABASE_URL`). Ver `src/services/config.ts`.                                                                                                                                                          |
+| 6   | Ambientes                  | Supabase local no Docker do WSL (Ubuntu), CLI Linux 3.7.0 em `~/.local/bin`, para dev e `test:db`. Testes rápidos de SQL em PGlite. O projeto remoto `bussltozdttwsxjbdmkt` recebe as migrations no fim (`npm run db:push` pelo Session pooler). |
+| 8a  | Patrimônio e fatura aberta | O patrimônio **desconta** a fatura aberta dos cartões.                                                                                                                                                                                           |
+| 8b  | "Fatura atual"             | É a **próxima a vencer** (a mais antiga não paga cujo vencimento ainda não passou).                                                                                                                                                              |
+| 8c  | Recorrência                | Gerar **12 ocorrências** continua valendo.                                                                                                                                                                                                       |
+| 9   | Fuso horário               | `America/Sao_Paulo` padrão, campo `timezone` nas Configurações.                                                                                                                                                                                  |
 
 ## Base comum (Etapa 0, feita pelo orquestrador)
 
@@ -46,13 +46,33 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 
 ## Agentes
 
-| Leva | Agente       | Etapa do plano      | Escopo                                                                                      |
-| ---- | ------------ | ------------------- | ------------------------------------------------------------------------------------------- |
-| 1    | `banco`      | 1 (+RPCs da 3)      | Schema, RLS, índices, triggers, catálogos, RPCs, `seed.sql`, testes de banco (`test:db`).   |
-| 1    | `auth`       | 2                   | Telas `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, rotas protegidas, sair, excluir conta. |
-| 1    | `regras`     | 5 + decisões 2, 8, 9 | `monthStartDay` em `src/lib`, patrimônio e fatura atual, `timezone`, remoção de `theme`.   |
-| 1    | `automacoes` | 7 (banco + N8N)     | Tabelas das automações, Storage, 4 workflows do N8N em `n8n/`.                              |
-| 1    | `contrato`   | 3 (testes) + 4 (UI) | Suíte de contrato parametrizada, `data.importAppData`, banner "sem conexão".                |
-| 2    | `api`        | 3                   | `src/services/api/` completo (REST, RPCs, mappers, erros, `loadSnapshot`).                  |
-| 2    | `sync`       | 4 + 7 (front)       | Realtime, importação do navegador, telas das automações (alertas, dicas IA, extrato).      |
-| 3    | orquestrador | 6 + revisão         | Aplicar no Supabase, publicar no N8N e na Vercel, revisão de segurança, relatório final.   |
+| Leva | Agente       | Etapa do plano       | Escopo                                                                                                     |
+| ---- | ------------ | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 1    | `banco`      | 1 (+RPCs da 3)       | Schema, RLS, índices, triggers, catálogos, RPCs, `seed.sql`, testes de banco (`test:db`).                  |
+| 1    | `auth`       | 2                    | Telas `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, rotas protegidas, sair, excluir conta. |
+| 1    | `regras`     | 5 + decisões 2, 8, 9 | `monthStartDay` em `src/lib`, patrimônio e fatura atual, `timezone`, remoção de `theme`.                   |
+| 1    | `automacoes` | 7 (banco + N8N)      | Tabelas das automações, Storage, 4 workflows do N8N em `n8n/`.                                             |
+| 1    | `contrato`   | 3 (testes) + 4 (UI)  | Suíte de contrato parametrizada, `data.importAppData`, banner "sem conexão".                               |
+| 2    | `api`        | 3                    | `src/services/api/` completo (REST, RPCs, mappers, erros, `loadSnapshot`).                                 |
+| 2    | `sync`       | 4 + 7 (front)        | Realtime, importação do navegador, telas das automações (alertas, dicas IA, extrato).                      |
+| 3    | orquestrador | 6 + revisão          | Aplicar no Supabase, publicar no N8N e na Vercel, revisão de segurança, relatório final.                   |
+
+## Status (atualizado pelo orquestrador)
+
+| Agente       | Branch                   | Status                                                                              |
+| ------------ | ------------------------ | ----------------------------------------------------------------------------------- |
+| `banco`      | `feat/fase-2-banco`      | Em andamento (redisparado em 17/12; a 1ª tentativa não deixou commits).             |
+| `auth`       | `feat/fase-2-auth`       | Pronto (4 commits; 528 testes verdes). Falta teste ponta a ponta com Supabase real. |
+| `regras`     | `feat/fase-2-regras`     | Em andamento.                                                                       |
+| `automacoes` | `feat/fase-2-automacoes` | Em andamento.                                                                       |
+| `contrato`   | `feat/fase-2-contrato`   | Em andamento.                                                                       |
+| `api`        | —                        | Aguardando o `banco`.                                                               |
+| `sync`       | —                        | Aguardando o `banco`.                                                               |
+
+Coordenação definida no disparo da Leva 1:
+
+- Só o `banco` mexe em `package.json` nesta leva (`@electric-sql/pglite` e `test:sql`).
+- Migrations: `202612171…` = `banco`, `202612172…` = `automacoes`.
+- Harness de testes SQL: `supabase/tests/pglite.ts` com `createTestDb()` e `asUser()` (do `banco`).
+- `import_app_data` e `data.importAppData` falham com a mesma mensagem quando a conta já tem dados.
+- A RPC que confirma a importação do extrato fica para o `sync` (Leva 2).
