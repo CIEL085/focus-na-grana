@@ -16,7 +16,12 @@
     "test:watch": "vitest",
     "test:sql": "vitest run --config supabase/tests/vitest.config.ts",
     "db:push": "node scripts/with-env.mjs npx supabase db push --db-url $SUPABASE_DB_URL",
-    "db:lint": "node scripts/with-env.mjs npx supabase db lint --db-url $SUPABASE_DB_URL"
+    "db:lint": "node scripts/with-env.mjs npx supabase db lint --db-url $SUPABASE_DB_URL",
+    "test:db": "node scripts/with-env.mjs --local npx vitest run --config vitest.db.config.ts",
+    "db:start:local": "wsl -d Ubuntu -e bash -lc \"~/.local/bin/supabase start -x edge-runtime,imgproxy,logflare,vector,supavisor\"",
+    "db:reset:local": "wsl -d Ubuntu -e bash -lc \"~/.local/bin/supabase db reset\"",
+    "n8n:gerar": "node scripts/n8n-gerar.mjs",
+    "n8n:publicar": "node scripts/with-env.mjs node scripts/n8n-publicar.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

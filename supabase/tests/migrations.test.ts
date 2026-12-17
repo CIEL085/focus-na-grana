@@ -29,12 +29,12 @@ describe('migrations', () => {
     expect(await rows(db, 'select 1 from public.tags where user_id = $1', [id])).toHaveLength(12);
   });
 
-  it('Realtime publica as 16 tabelas da pessoa (e tips não)', async () => {
+  it('Realtime publica as 16 tabelas da pessoa + 4 das automações (e tips não)', async () => {
     const t = await rows<{ tablename: string }>(
       db,
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime'",
     );
-    expect(t).toHaveLength(16);
+    expect(t).toHaveLength(20);
     expect(t.map((r) => r.tablename)).not.toContain('tips');
   });
 
@@ -47,7 +47,10 @@ describe('migrations', () => {
     );
     expect(fns.length).toBeGreaterThan(40);
     expect(fns.filter((f) => f.anon).map((f) => f.sig)).toEqual([]);
-    expect(fns.filter((f) => !f.auth && !f.trig).map((f) => f.sig)).toEqual(['private.seed_user_defaults(uuid)']);
+    // Fora do alcance de quem está logado: o seed do cadastro e as funções do N8N (só service_role).
+    const restricted = fns.filter((f) => !f.auth && !f.trig).map((f) => f.sig);
+    expect(restricted.filter((sig) => !/^(public\.)?n8n_/.test(sig))).toEqual(['private.seed_user_defaults(uuid)']);
+    expect(restricted.filter((sig) => /^(public\.)?n8n_/.test(sig))).toHaveLength(10);
   });
 
   it('seed.sql roda inteiro e deixa as duas contas separadas', async () => {

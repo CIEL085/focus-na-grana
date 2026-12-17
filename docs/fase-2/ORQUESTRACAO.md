@@ -59,15 +59,15 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 
 ## Status (atualizado pelo orquestrador)
 
-| Agente       | Branch                   | Status                                                                              |
-| ------------ | ------------------------ | ----------------------------------------------------------------------------------- |
-| `banco`      | `feat/fase-2-banco`      | Em andamento (redisparado em 17/12; a 1ª tentativa não deixou commits).             |
-| `auth`       | `feat/fase-2-auth`       | Pronto (4 commits; 528 testes verdes). Falta teste ponta a ponta com Supabase real. |
-| `regras`     | `feat/fase-2-regras`     | Pronto (6 commits; 556 testes verdes). |
-| `automacoes` | `feat/fase-2-automacoes` | Pronto (6 commits; 607 testes; 43 de SQL passam junto com o `banco`). Merge depois do `banco`. |
-| `contrato`   | `feat/fase-2-contrato`   | Pronto (6 commits; 524 testes no mock + 101 de contrato prontos para o Supabase). |
-| `api`        | —                        | Aguardando o `banco`.                                                               |
-| `sync`       | —                        | Aguardando o `banco`.                                                               |
+| Agente       | Branch                   | Status                                                                                           |
+| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `banco`      | `feat/fase-2-banco`      | Pronto e integrado (89 testes SQL; migrations aplicadas no Supabase local, advisors sem alerta). |
+| `auth`       | `feat/fase-2-auth`       | Pronto e integrado (falta ponta a ponta com Supabase).                                           |
+| `regras`     | `feat/fase-2-regras`     | Pronto e integrado.                                                                              |
+| `automacoes` | `feat/fase-2-automacoes` | Pronto e integrado (43 testes SQL; 4 workflows em `n8n/`, ainda não publicados).                 |
+| `contrato`   | `feat/fase-2-contrato`   | Pronto e integrado (runner do Supabase espera o `api`).                                          |
+| `api`        | `feat/fase-2-api`        | Em andamento.                                                                                    |
+| `sync`       | `feat/fase-2-sync`       | Em andamento.                                                                                    |
 
 Coordenação definida no disparo da Leva 1:
 
