@@ -18,6 +18,7 @@
 import { afterAll, beforeAll, beforeEach, describe } from 'vitest';
 
 import { bindSubject, currentSubject, registry, type ContractSetup } from './runtime';
+import './automations.contract';
 import './correcoes-lancamentos.contract';
 import './import.contract';
 import './regras.contract';

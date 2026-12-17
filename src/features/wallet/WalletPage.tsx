@@ -1,5 +1,15 @@
-import { Archive, ArchiveRestore, ArrowLeftRight, MoreHorizontal, Pencil, Plus, Scale } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeftRight,
+  FileSpreadsheet,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Scale,
+} from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 
 import { FOX_POSES } from '@/components/mascot/fox-poses';
@@ -26,6 +36,7 @@ import { LoadError } from '@/features/cards/card-bits';
 import { EntityIcon } from '@/features/transactions/EntityIcon';
 import { formatDate, monthLabel, todayISO } from '@/lib/dates';
 import { formatBRL, formatBRLCompact } from '@/lib/money';
+import { isApiMode } from '@/services/config';
 import { ServiceError } from '@/services/errors';
 import { useAccountBalances, useArchiveAccount, useUnarchiveAccount, useWalletLedger } from '@/services/queries';
 import type { AccountWithBalance } from '@/services/types';
@@ -165,6 +176,11 @@ export function WalletPage() {
         description="Quanto você tem disponível agora, conta por conta. Compras no crédito só saem daqui quando a fatura é paga."
         actions={
           <>
+            {isApiMode ? (
+              <Button variant="ghost" icon={<FileSpreadsheet />} asChild>
+                <Link to="/importar-extrato">Importar extrato</Link>
+              </Button>
+            ) : null}
             <Button
               variant="secondary"
               icon={<ArrowLeftRight />}

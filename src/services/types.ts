@@ -13,6 +13,16 @@ import type { InvoiceStatus } from '@/lib/invoices';
 import type { LeftoverStatus, MonthSummary, NetWorth } from '@/lib/balances';
 import type { ProjectionResult, ProjectionScenario, UpcomingBill } from '@/lib/projection';
 import type {
+  ConfirmImportInput,
+  FoxMessage,
+  ImportJob,
+  ImportResult,
+  ImportRow,
+  ImportRowPatch,
+  NotificationSettings,
+  NotificationSettingsUpdate,
+} from '@/types/automations';
+import type {
   Account,
   AppData,
   BalanceAdjustment,
@@ -318,6 +328,52 @@ export interface DataService {
   importAppData(data: AppData): Promise<void>;
 }
 
+// -------------------------------------------------------------- automações
+
+/** Dados de um arquivo escolhido pela pessoa (o `File` do navegador serve). */
+export interface StatementFile {
+  name: string;
+  size: number;
+  type?: string;
+}
+
+export interface StartImportInput {
+  file: Blob & StatementFile;
+  /** Conta de destino sugerida (a confirmação ainda pode trocar). */
+  accountId?: string | undefined;
+}
+
+/**
+ * Automações do servidor (N8N): o app só lê e grava as linhas que elas usam. Sem as automações ligadas o app
+ * funciona igual. No modo demonstração (mock) as configurações ficam no navegador e não há extrato nem dicas por IA.
+ */
+export interface AutomationsService {
+  /** Sem linha salva = tudo desligado (`DEFAULT_NOTIFICATION_SETTINGS`). */
+  getSettings(): Promise<NotificationSettings>;
+  /** Mescla o patch e grava (cria a linha na primeira vez). Telegram ligado exige o chat id. */
+  updateSettings(patch: NotificationSettingsUpdate): Promise<NotificationSettings>;
+
+  /** Dicas do Fox geradas por IA que ainda não venceram, da mais nova para a mais antiga. */
+  listFoxMessages(): Promise<FoxMessage[]>;
+  markFoxMessageRead(id: string): Promise<FoxMessage>;
+
+  /** Importações de extrato, da mais nova para a mais antiga. */
+  listImportJobs(): Promise<ImportJob[]>;
+  getImportJob(id: string): Promise<ImportJob>;
+  /** Envia o arquivo ao Storage e cria o job `pending`. Só no modo api (no mock lança `ConflictError`). */
+  startImport(input: StartImportInput): Promise<ImportJob>;
+  /** Job com erro volta para `pending` (o servidor tenta ler de novo). */
+  retryImport(id: string): Promise<ImportJob>;
+  /** Apaga o job (e as linhas) e o arquivo do Storage. */
+  removeImport(id: string): Promise<void>;
+  listImportRows(jobId: string): Promise<ImportRow[]>;
+  updateImportRow(id: string, patch: ImportRowPatch): Promise<ImportRow>;
+  /** Marca ou desmarca todas as linhas da importação de uma vez. */
+  setImportRowsSelected(jobId: string, selected: boolean): Promise<void>;
+  /** Cria os lançamentos das linhas marcadas (RPC `confirm_import`). Só vale uma vez por importação. */
+  confirmImport(input: ConfirmImportInput): Promise<ImportResult>;
+}
+
 // ---------------------------------------------------------------- relatórios
 
 export interface MonthOverview extends MonthSummary {
@@ -386,4 +442,5 @@ export interface Services {
   settings: SettingsService;
   reports: ReportsService;
   data: DataService;
+  automations: AutomationsService;
 }

@@ -13,6 +13,7 @@ import {
   type ThemePreference,
 } from '@/components/ui';
 import { AccountSection } from '@/features/auth/AccountSection';
+import { AutomationsSection } from '@/features/automations/AutomationsSection';
 import { isApiMode } from '@/services/config';
 import { useMascot } from '@/stores/mascot';
 import {
@@ -29,7 +30,7 @@ import { ProfileSection } from './ProfileSection';
 export function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Configurações" description="Seu perfil, a cara do app, o Fox e os seus dados." />
+      <PageHeader title="Configurações" description="Seu perfil, a cara do app, o Fox, os alertas e os seus dados." />
       {isApiMode ? (
         <Section id="conta" title="Conta" description="Com qual e-mail você entrou, sair e excluir a conta.">
           <AccountSection />
@@ -44,7 +45,20 @@ export function SettingsPage() {
       <Section id="fox" title="Fox, o mascote" description="Ele dá dicas e comemora com você, sem julgamento.">
         <FoxSection />
       </Section>
-      <Section id="dados" title="Dados" description="Seus dados ficam guardados neste navegador.">
+      <Section
+        id="automacoes"
+        title="Alertas e automações"
+        description="Avisos de vencimento, dicas do Fox por IA e rentabilidade. Rodam no servidor, e o app funciona sem elas."
+      >
+        <AutomationsSection />
+      </Section>
+      <Section
+        id="dados"
+        title="Dados"
+        description={
+          isApiMode ? 'Seus dados ficam guardados na sua conta.' : 'Seus dados ficam guardados neste navegador.'
+        }
+      >
         <DataSection />
       </Section>
     </div>

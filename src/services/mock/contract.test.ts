@@ -2,7 +2,7 @@
 import { CONTRACT_TODAY, defineServicesContract, emptyAppData } from '../contract';
 import { generateMockData } from '@/mocks/generator';
 
-import { createMockServices } from './index';
+import { createMockServices, resetMockAutomations } from './index';
 import { configureMock, type StorageLike, writeState } from './store';
 
 function memoryStorage(): StorageLike {
@@ -19,6 +19,7 @@ defineServicesContract('mock', () => ({
   today: CONTRACT_TODAY,
   reset: (state = 'seed') => {
     // Armazenamento novo e vazio: o seed é gerado sozinho na primeira leitura.
+    resetMockAutomations();
     configureMock({ latencyMs: 0, storage: memoryStorage(), today: () => CONTRACT_TODAY });
     if (state === 'empty') writeState(emptyAppData(generateMockData({ today: CONTRACT_TODAY })));
     return Promise.resolve();

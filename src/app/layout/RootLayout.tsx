@@ -3,6 +3,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
 
 import { cn, usePressableClasses } from '@/components/ui';
+import { LocalImportOffer } from '@/features/import-local/LocalImportOffer';
+import { isApiMode } from '@/services/config';
 import { useReducedMotionEffective, useUiPreferences } from '@/stores/ui-preferences';
 
 import { AmbientGradient } from './AmbientGradient';
@@ -157,6 +159,7 @@ export function RootLayout() {
       </button>
 
       <FoxSlot />
+      {isApiMode ? <LocalImportOffer /> : null}
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
       <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
     </div>

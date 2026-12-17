@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 
+import { foxSpeech, unreadFoxMessages } from '@/features/automations/automations-view';
 import { fireConfetti } from '@/features/goals/celebrate';
 import { milestoneMessage } from '@/features/goals/goals-view';
 import { todayISO } from '@/lib/dates';
@@ -7,6 +8,7 @@ import {
   useCardUsage,
   useCashFlow,
   useCategorySpending,
+  useFoxMessages,
   useGoalsProgress,
   useInvestments,
   useMonthSummary,
@@ -45,6 +47,8 @@ export function MascotEngine(): null {
   const cards = useCardUsage();
   const goals = useGoalsProgress();
   const investments = useInvestments();
+  // Dicas por IA geradas no servidor (vazio no modo demonstração): o Fox fala as que ainda não foram lidas
+  const foxMessages = useFoxMessages();
 
   const setDerivedState = useMascotStore((s) => s.setDerivedState);
   const setContextTips = useMascotStore((s) => s.setContextTips);
@@ -78,7 +82,8 @@ export function MascotEngine(): null {
       goals: goals.data,
       investments: investments.data,
     });
-    return { state: deriveFoxState(signals), tips: foxSituationTips(signals) };
+    const aiTips = unreadFoxMessages(foxMessages.data).map((m) => foxSpeech(m));
+    return { state: deriveFoxState(signals), tips: [...foxSituationTips(signals), ...aiTips] };
   }, [
     month,
     overview.data,
@@ -89,6 +94,7 @@ export function MascotEngine(): null {
     cards.data,
     goals.data,
     investments.data,
+    foxMessages.data,
   ]);
 
   const announced = useRef<string | null>(null);
