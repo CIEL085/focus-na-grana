@@ -5,8 +5,7 @@ import { createCategoriesService, createTagsService } from './categories';
 import { createDebtsService } from './debts';
 import { createGoalsService } from './goals';
 import { createReportsService } from './reports';
-import { createInvestmentsService, createSettingsService, createTipsService } from './simple';
-import { readState, run } from './store';
+import { createDataService, createInvestmentsService, createSettingsService, createTipsService } from './simple';
 import { createTransactionsService } from './transactions';
 
 /** Implementação da Fase 1: dados fictícios persistidos em `localStorage["fng-data-v1"]`. */
@@ -23,7 +22,7 @@ export function createMockServices(): Services {
     tips: createTipsService(),
     settings: createSettingsService(),
     reports: createReportsService(),
-    data: { exportAll: () => run(readState) },
+    data: createDataService(),
   };
 }
 

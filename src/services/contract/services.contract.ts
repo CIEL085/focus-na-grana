@@ -1,34 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { ACC, CARD, DEBT, GOAL, INV } from '@/mocks/generator';
 import { CAT, TAG } from '@/mocks/catalog';
 import { accountBalance, walletTotal } from '@/lib/balances';
 
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import { createMockServices } from './index';
-import { configureMock, readState, resetMockData, STORAGE_KEY, type StorageLike } from './store';
+import { contractDescribe as describe, CONTRACT_TODAY as TODAY, svc } from './runtime';
 import type { TransactionInput } from '@/types/schemas';
-
-const TODAY = '2026-12-10';
-
-function memoryStorage(): StorageLike & { map: Map<string, string> } {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => void map.set(key, value),
-    removeItem: (key) => void map.delete(key),
-  };
-}
-
-let storage: ReturnType<typeof memoryStorage>;
-let svc: ReturnType<typeof createMockServices>;
-
-beforeEach(() => {
-  storage = memoryStorage();
-  configureMock({ latencyMs: 0, storage, today: () => TODAY });
-  svc = createMockServices();
-});
 
 const balanceOf = async (accountId: string): Promise<number> => {
   const accounts = await svc.accounts.listWithBalances();
@@ -36,36 +14,6 @@ const balanceOf = async (accountId: string): Promise<number> => {
   if (!found) throw new Error('conta não encontrada no teste');
   return found.balance;
 };
-
-describe('persistência', () => {
-  it('semeia na 1ª visita e grava em fng-data-v1', async () => {
-    expect(storage.map.has(STORAGE_KEY)).toBe(false);
-    await svc.accounts.list();
-    expect(storage.map.has(STORAGE_KEY)).toBe(true);
-    expect(STORAGE_KEY).toBe('fng-data-v1');
-  });
-
-  it('o que foi gravado sobrevive a um recarregamento', async () => {
-    await svc.tags.create({ name: 'novatag', color: '#112233' });
-    configureMock({ latencyMs: 0, storage, today: () => TODAY }); // "recarrega": limpa a memória
-    const tags = await createMockServices().tags.list();
-    expect(tags.some((t) => t.name === 'novatag')).toBe(true);
-  });
-
-  it('dado corrompido no armazenamento é ignorado e reseedado', async () => {
-    storage.map.set(STORAGE_KEY, '{ isso nao e json');
-    expect((await svc.accounts.list()).length).toBe(3);
-    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 0, data: {} }));
-    configureMock({ latencyMs: 0, storage, today: () => TODAY });
-    expect((await svc.accounts.list()).length).toBe(3);
-  });
-
-  it('resetMockData volta ao estado inicial', async () => {
-    await svc.tags.create({ name: 'temporaria', color: '#112233' });
-    resetMockData();
-    expect((await svc.tags.list()).some((t) => t.name === 'temporaria')).toBe(false);
-  });
-});
 
 describe('contas', () => {
   it('ajuste de saldo registra a diferença com sinal e o saldo passa a bater', async () => {
@@ -403,7 +351,9 @@ describe('lançamentos', () => {
   });
 
   it('não altera nem remove compra de fatura já paga', async () => {
-    const paidTx = readState().transactions.find((t) => t.cardId === CARD.nuvem && t.status === 'paid');
+    const paidTx = (await svc.data.exportAll()).transactions.find(
+      (t) => t.cardId === CARD.nuvem && t.status === 'paid',
+    );
     expect(paidTx).toBeDefined();
     await expect(svc.transactions.update(paidTx?.id ?? '', { description: 'x' })).rejects.toBeInstanceOf(ConflictError);
     await expect(svc.transactions.remove(paidTx?.id ?? '')).rejects.toBeInstanceOf(ConflictError);
@@ -586,7 +536,7 @@ describe('categorias, tags, configurações e relatórios', () => {
 
   it('resumo do mês: carteira, sobra, semáforo e patrimônio batem com a lib', async () => {
     const overview = await svc.reports.monthOverview('2026-12');
-    const state = readState();
+    const state = await svc.data.exportAll();
     expect(overview.wallet).toBe(walletTotal(state.accounts, state));
     expect(overview.leftover).toBe(overview.wallet - overview.expenses.toPay);
     expect(['green', 'yellow', 'red']).toContain(overview.leftoverStatus);

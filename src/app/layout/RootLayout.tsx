@@ -9,6 +9,7 @@ import { AmbientGradient } from './AmbientGradient';
 import { CommandPalette } from './CommandPalette';
 import { FoxSlot } from './FoxSlot';
 import { MobileNav } from './MobileNav';
+import { OfflineBanner } from './OfflineBanner';
 import { matchesNavItem, navItems } from './nav-items';
 import { PageTransition } from './PageTransition';
 import { QuickAddDialog } from './QuickAddDialog';
@@ -123,6 +124,7 @@ export function RootLayout() {
             setQuickAddOpen(true);
           }}
         />
+        <OfflineBanner />
         <main id="conteudo" tabIndex={-1} className="relative isolate flex-1 outline-none">
           <AmbientGradient />
           <div
