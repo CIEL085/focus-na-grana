@@ -3,6 +3,8 @@ import { MotionConfig } from 'motion/react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 
 import { ThemeProvider, Toaster, TooltipProvider } from '@/components/ui';
+import { AuthProvider } from '@/features/auth/AuthProvider';
+import { isApiMode } from '@/services/config';
 import { useExternalDataSync } from '@/services/queries/sync';
 import { useUiPreferences, type ReducedMotionPreference } from '@/stores/ui-preferences';
 
@@ -45,7 +47,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeProvider>
         <AppMotionConfig>
           <TooltipProvider>
-            {children}
+            {isApiMode ? <AuthProvider>{children}</AuthProvider> : children}
             <Toaster />
           </TooltipProvider>
         </AppMotionConfig>
