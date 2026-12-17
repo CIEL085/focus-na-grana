@@ -59,15 +59,15 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 
 ## Status (atualizado pelo orquestrador)
 
-| Agente       | Branch                   | Status                                                                                           |
-| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `banco`      | `feat/fase-2-banco`      | Pronto e integrado (89 testes SQL; migrations aplicadas no Supabase local, advisors sem alerta). |
-| `auth`       | `feat/fase-2-auth`       | Pronto e integrado (falta ponta a ponta com Supabase).                                           |
-| `regras`     | `feat/fase-2-regras`     | Pronto e integrado.                                                                              |
-| `automacoes` | `feat/fase-2-automacoes` | Pronto e integrado (43 testes SQL; 4 workflows em `n8n/`, ainda não publicados).                 |
-| `contrato`   | `feat/fase-2-contrato`   | Pronto e integrado (runner do Supabase espera o `api`).                                          |
-| `api`        | `feat/fase-2-api`        | Em andamento.                                                                                    |
-| `sync`       | `feat/fase-2-sync`       | Em andamento.                                                                                    |
+| Agente       | Branch                   | Status                                                                                                            |
+| ------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `banco`      | `feat/fase-2-banco`      | Pronto e integrado (89 testes SQL; migrations aplicadas no Supabase local, advisors sem alerta).                  |
+| `auth`       | `feat/fase-2-auth`       | Pronto e integrado (falta ponta a ponta com Supabase).                                                            |
+| `regras`     | `feat/fase-2-regras`     | Pronto e integrado.                                                                                               |
+| `automacoes` | `feat/fase-2-automacoes` | Pronto e integrado (43 testes SQL; 4 workflows em `n8n/`, ainda não publicados).                                  |
+| `contrato`   | `feat/fase-2-contrato`   | Pronto e integrado (runner do Supabase espera o `api`).                                                           |
+| `api`        | `feat/fase-2-api`        | Em andamento.                                                                                                     |
+| `sync`       | `feat/fase-2-sync`       | Pronto e integrado (Realtime, importação do navegador, automações, `confirm_import`). Ligações no merge do `api`. |
 
 Coordenação definida no disparo da Leva 1:
 
@@ -90,3 +90,16 @@ Coordenação definida no disparo da Leva 1:
 
 Falta (manual, no n8n): mover para a pasta "Focus na Grana", criar as 4 credenciais com os nomes de
 `docs/fase-2/agentes/automacoes.md`, selecioná-las nos nós e ativar uma automação por vez.
+
+## Revisão de segurança da Leva 1
+
+Um revisor independente (somente leitura, skill `security-audit`) provou em PGlite um achado **crítico**: o
+`storage_path` de `import_jobs` aceitava `../` e `?`, e o N8N baixa o arquivo com a `service_role`. Um job malicioso
+faria o N8N ler `/rest/v1/transactions` de todo mundo e devolver o resultado como linhas do "extrato" da pessoa.
+Corrigido em `20261217500000_seguranca_revisao.sql` (formato fixo do caminho, só reserva arquivo existente) e no
+workflow (segunda barreira antes do download), junto com: limite de 3 extratos na fila, transições de status
+controladas, visitante sem privilégio em tabela nenhuma, tabelas escritas só pelo N8N sem grant de escrita, e
+`profiles`/`notification_settings` fora do Realtime. Testes em `supabase/tests/seguranca.test.ts`.
+
+Ficaram como pendência (baixo): vincular o chat do Telegram por código de uso único; apagar os arquivos do Storage ao
+excluir a conta; sal aleatório nos ids da importação; `yield_updated_at` só para o N8N.
