@@ -7,7 +7,10 @@
  * - Carteira = soma dos saldos das contas com `includeInWallet` e não arquivadas.
  * - Sobra prevista = carteira − despesas A PAGAR do mês (fixas + variáveis fora do crédito + faturas
  *   que vencem no mês). Verde se ≥ 10% das despesas do mês; amarelo se entre 0 e 10%; vermelho se negativa.
- * - Patrimônio = carteira + valor atual dos investimentos − saldo devedor das dívidas.
+ * - Patrimônio = carteira + valor atual dos investimentos − saldo devedor das dívidas − faturas de cartão em
+ *   aberto (não pagas).
+ * - Mês financeiro (`monthStartDay`, ver `financialMonthOf`): o resumo agrupa os lançamentos e os vencimentos das
+ *   faturas pelo mês financeiro. Com início no dia 1 é o mês de calendário.
  */
 import type {
   Account,
@@ -21,8 +24,15 @@ import type {
   YearMonth,
 } from '@/types/entities';
 
-import { addMonthsToMonth, monthOf, todayISO } from './dates';
-import { dueDateOf, findInvoicePayment, invoiceTotal } from './invoices';
+import { addMonthsToMonth, financialMonthOf, todayISO } from './dates';
+import {
+  findInvoicePayment,
+  dueDateOf,
+  invoiceMonthForCard,
+  invoiceMonthOfTransaction,
+  invoiceTotal,
+  isCreditTransaction,
+} from './invoices';
 
 export type LedgerData = Pick<AppData, 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments'>;
 
@@ -106,7 +116,13 @@ export interface MonthSummary {
 
 export type SummaryData = Pick<AppData, 'transactions' | 'cards' | 'invoicePayments'>;
 
-export function monthSummary(month: YearMonth, data: SummaryData, today: IsoDate = todayISO()): MonthSummary {
+/** `startDay` = `Settings.monthStartDay` (1 = mês de calendário). */
+export function monthSummary(
+  month: YearMonth,
+  data: SummaryData,
+  today: IsoDate = todayISO(),
+  startDay = 1,
+): MonthSummary {
   const fixed: PaidToPay = { paid: 0, toPay: 0 };
   const variable: PaidToPay = { paid: 0, toPay: 0 };
   const invoices: PaidToPay = { paid: 0, toPay: 0 };
@@ -114,7 +130,7 @@ export function monthSummary(month: YearMonth, data: SummaryData, today: IsoDate
   const overdue = { count: 0, amount: 0 };
 
   for (const tx of data.transactions) {
-    if (monthOf(tx.date) !== month) continue;
+    if (financialMonthOf(tx.date, startDay) !== month) continue;
     if (tx.kind === 'income') {
       if (tx.status === 'paid') income.received += tx.amount;
       else income.expected += tx.amount;
@@ -135,10 +151,12 @@ export function monthSummary(month: YearMonth, data: SummaryData, today: IsoDate
   }
   income.total = income.received + income.expected;
 
-  // A fatura que vence em `month` fechou em `month` (dueDay > closingDay) ou no mês anterior.
+  // A fatura é identificada pelo mês de fechamento, mas pesa no mês financeiro do VENCIMENTO. O vencimento cai no
+  // mês de calendário do fechamento ou no seguinte, e um mês financeiro toca dois meses de calendário: então a
+  // fatura que vence em `month` fechou no mês anterior, em `month` ou no seguinte (só com início depois do dia 1).
   for (const card of data.cards) {
-    for (const invoiceMonth of [addMonthsToMonth(month, -1), month]) {
-      if (monthOf(dueDateOf(card, invoiceMonth)) !== month) continue;
+    for (const invoiceMonth of [addMonthsToMonth(month, -1), month, addMonthsToMonth(month, 1)]) {
+      if (financialMonthOf(dueDateOf(card, invoiceMonth), startDay) !== month) continue;
       const total = invoiceTotal(card, invoiceMonth, data.transactions);
       if (total === 0) continue;
       if (findInvoicePayment(card.id, invoiceMonth, data.invoicePayments)) invoices.paid += total;
@@ -180,35 +198,68 @@ export function debtRemaining(
   return Math.max(0, debt.installmentsTotal - debt.installmentsPaid) * debt.installmentAmount;
 }
 
+/**
+ * Faturas em aberto: soma das faturas não pagas que já começaram (a aberta hoje e as anteriores ainda sem
+ * pagamento). Parcelas de faturas futuras só entram quando a fatura delas abre.
+ */
+export function openInvoicesTotal(
+  data: Pick<AppData, 'cards' | 'transactions' | 'invoicePayments'>,
+  today: IsoDate,
+): Cents {
+  const cards = new Map(data.cards.map((c) => [c.id, { card: c, current: invoiceMonthForCard(today, c) }]));
+  let sum = 0;
+  for (const tx of data.transactions) {
+    const entry = isCreditTransaction(tx) ? cards.get(tx.cardId ?? '') : undefined;
+    if (!entry) continue;
+    const month = invoiceMonthOfTransaction(tx, entry.card);
+    if (month > entry.current || findInvoicePayment(entry.card.id, month, data.invoicePayments)) continue;
+    sum += tx.amount;
+  }
+  return sum;
+}
+
 export interface NetWorth {
   wallet: Cents;
   investments: Cents;
   debts: Cents;
+  /** Faturas de cartão em aberto (não pagas). */
+  invoices: Cents;
   total: Cents;
 }
 
 export function netWorth(
-  data: Pick<AppData, 'accounts' | 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments'> & {
+  data: Pick<
+    AppData,
+    'accounts' | 'cards' | 'transactions' | 'transfers' | 'balanceAdjustments' | 'invoicePayments'
+  > & {
     investments: readonly Investment[];
     debts: readonly Debt[];
   },
+  today: IsoDate = todayISO(),
 ): NetWorth {
   const wallet = walletTotal(data.accounts, data);
   const investments = data.investments.reduce((sum, i) => sum + i.currentAmount, 0);
   const debts = data.debts.reduce((sum, d) => sum + debtRemaining(d), 0);
-  return { wallet, investments, debts, total: wallet + investments - debts };
+  const invoices = openInvoicesTotal(data, today);
+  return { wallet, investments, debts, invoices, total: wallet + investments - debts - invoices };
 }
 
 // ---------------------------------------------------------- reserva de emergência
 
 /** Média das despesas totais dos `months` meses que terminam em `endMonth` (inclusive). */
-export function averageMonthlyExpenses(endMonth: YearMonth, months: number, data: SummaryData, today?: IsoDate): Cents {
+export function averageMonthlyExpenses(
+  endMonth: YearMonth,
+  months: number,
+  data: SummaryData,
+  today?: IsoDate,
+  startDay = 1,
+): Cents {
   if (!Number.isInteger(months) || months < 1) {
     throw new RangeError('A quantidade de meses deve ser um inteiro maior que zero.');
   }
   let sum = 0;
   for (let i = 0; i < months; i++) {
-    sum += monthSummary(addMonthsToMonth(endMonth, -i), data, today).expenses.total;
+    sum += monthSummary(addMonthsToMonth(endMonth, -i), data, today, startDay).expenses.total;
   }
   return Math.round(sum / months);
 }

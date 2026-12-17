@@ -53,7 +53,6 @@ const newCard = (over: Partial<CardInput> = {}) =>
     limit: 1_000_000,
     closingDay: 5,
     dueDay: 12,
-    theme: 'blue',
     texture: 'gradient-ocean',
     ...over,
   });

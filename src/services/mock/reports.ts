@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { leftoverStatus, monthSummary, netWorth, projectedLeftover, walletTotal } from '@/lib/balances';
-import { addMonthsToMonth, differenceInCalendarMonths, monthOf } from '@/lib/dates';
+import { addMonthsToMonth, differenceInCalendarMonths, financialMonthOf } from '@/lib/dates';
 import { expenseTotalsByCategory, projectBalance, upcomingBills } from '@/lib/projection';
 
 import type { CashFlowPoint, CategorySpending, MonthOverview, ReportsService } from '../types';
@@ -28,16 +28,17 @@ export function createReportsService(): ReportsService {
       run((): MonthOverview => {
         assertMonth(month);
         const state = readState();
-        const summary = monthSummary(month, state, today());
+        const startDay = state.settings.monthStartDay;
+        const summary = monthSummary(month, state, today(), startDay);
         const wallet = walletTotal(state.accounts, state);
         // Mês passado não tem sobra a prever; mês futuro parte da carteira projetada no fim do mês anterior.
-        const ahead = differenceInCalendarMonths(month, monthOf(today()));
+        const ahead = differenceInCalendarMonths(month, financialMonthOf(today(), startDay));
         const monthWallet =
           ahead === 0
             ? wallet
             : ahead < 0 || ahead > MAX_PROJECTION_MONTHS
               ? null
-              : (projectBalance(state, { today: today(), months: ahead }).points[ahead - 1]?.balance ?? null);
+              : (projectBalance(state, { today: today(), months: ahead, startDay }).points[ahead - 1]?.balance ?? null);
         const leftover = monthWallet === null ? null : projectedLeftover(monthWallet, summary);
         return {
           ...summary,
@@ -45,7 +46,7 @@ export function createReportsService(): ReportsService {
           monthWallet,
           leftover,
           leftoverStatus: leftover === null ? null : leftoverStatus(leftover, summary.expenses.total),
-          netWorth: netWorth(state),
+          netWorth: netWorth(state, today()),
         };
       }),
 
@@ -56,18 +57,20 @@ export function createReportsService(): ReportsService {
         const count = Math.max(1, Math.min(60, Math.trunc(months)));
         return Array.from({ length: count }, (_, i): CashFlowPoint => {
           const month = addMonthsToMonth(endMonth, i - (count - 1));
-          const summary = monthSummary(month, state, today());
+          const summary = monthSummary(month, state, today(), state.settings.monthStartDay);
           return { month, income: summary.income.total, expenses: summary.expenses.total, balance: summary.balance };
         });
       }),
 
-    netWorth: () => run(() => netWorth(readState())),
+    netWorth: () => run(() => netWorth(readState(), today())),
 
     projection: (months, scenario) =>
       run(() => {
         if (scenario !== undefined) parseInput(projectionScenarioSchema, scenario);
-        return projectBalance(readState(), {
+        const state = readState();
+        return projectBalance(state, {
           today: today(),
+          startDay: state.settings.monthStartDay,
           months: Math.min(MAX_PROJECTION_MONTHS, months),
           scenario,
         });
@@ -80,7 +83,7 @@ export function createReportsService(): ReportsService {
         const count = Math.max(1, Math.min(60, Math.trunc(months)));
         const list = Array.from({ length: count }, (_, i) => addMonthsToMonth(endMonth, i - (count - 1)));
         const byId = new Map(state.categories.map((c) => [c.id, c]));
-        const categories = [...expenseTotalsByCategory(state, list)]
+        const categories = [...expenseTotalsByCategory(state, list, state.settings.monthStartDay)]
           .map(([categoryId, totals]): CategorySpending => {
             const category = byId.get(categoryId);
             return {

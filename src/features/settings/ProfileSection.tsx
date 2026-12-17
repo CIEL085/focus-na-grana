@@ -21,7 +21,13 @@ import { messageOf } from '@/features/customize/customize-view';
 import { useSettings, useUpdateSettings } from '@/services/queries';
 import type { Settings } from '@/types/entities';
 
-import { MONTH_START_DAYS, profileToFormValues, validateProfileForm, type ProfileFormValues } from './settings-view';
+import {
+  MONTH_START_DAYS,
+  profileToFormValues,
+  TIME_ZONE_LABELS,
+  validateProfileForm,
+  type ProfileFormValues,
+} from './settings-view';
 
 const resolver: Resolver<ProfileFormValues> = (values) => {
   const result = validateProfileForm(values);
@@ -32,7 +38,7 @@ const resolver: Resolver<ProfileFormValues> = (values) => {
   return { values: {}, errors };
 };
 
-/** Perfil (nome), moeda (fixa em BRL) e dia de início do mês financeiro. */
+/** Perfil (nome), moeda (fixa em BRL), dia de início do mês financeiro e fuso horário. */
 export function ProfileSection() {
   const settings = useSettings();
   if (settings.isPending) {
@@ -45,8 +51,8 @@ export function ProfileSection() {
   }
   if (settings.isError) return <LoadError what="seu perfil" onRetry={() => void settings.refetch()} />;
   // Remonta só quando o valor salvo muda de verdade (ex.: restaurar dados), não a cada refetch.
-  const { displayName, monthStartDay } = settings.data;
-  return <ProfileForm key={`${displayName}|${monthStartDay}`} settings={settings.data} />;
+  const { displayName, monthStartDay, timezone } = settings.data;
+  return <ProfileForm key={`${displayName}|${monthStartDay}|${timezone}`} settings={settings.data} />;
 }
 
 function ProfileForm({ settings }: { settings: Settings }) {
@@ -120,10 +126,34 @@ function ProfileForm({ settings }: { settings: Settings }) {
       <p className="bg-info/12 text-info-text rounded-input flex gap-2 px-3 py-2.5 text-sm leading-relaxed">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          O dia fica salvo, mas por enquanto os cálculos seguem o mês de calendário (dia 1 ao último dia). Ele passa a
-          valer na Fase 2 do app.
+          Com o mês começando no dia 5, “dezembro” vai de 5/12 a 4/01. O resumo do mês, a sobra prevista, o fluxo e a
+          projeção seguem esse período. As faturas dos cartões continuam pelo mês de fechamento.
         </span>
       </p>
+      <FormField
+        label="Fuso horário"
+        description="Define o que é “hoje” e o que está atrasado."
+        error={errors.timezone?.message}
+      >
+        <Controller
+          control={control}
+          name="timezone"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger onBlur={field.onBlur} className="sm:max-w-80">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(TIME_ZONE_LABELS).map(([id, label]) => (
+                  <SelectItem key={id} value={id}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </FormField>
       <ErrorBox message={formError} />
       <div className="flex justify-end">
         <Button type="submit" loading={update.isPending} disabled={!isDirty}>

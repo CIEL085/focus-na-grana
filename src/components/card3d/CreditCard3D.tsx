@@ -14,13 +14,13 @@ import {
   CARD_STRIPE_BACKGROUND,
   CARD_TEXTURES,
   cardGlare,
-  cardThemeGlow,
+  cardGlow,
 } from './card-textures';
 import { RESTING_TILT, tiltFromPointer } from './card-tilt';
 
 export type CreditCard3DData = Pick<
   Card,
-  'nickname' | 'bank' | 'brand' | 'last4' | 'limit' | 'closingDay' | 'dueDay' | 'theme' | 'texture'
+  'nickname' | 'bank' | 'brand' | 'last4' | 'limit' | 'closingDay' | 'dueDay' | 'texture'
 >;
 
 interface CreditCard3DProps {
@@ -135,8 +135,8 @@ export function CreditCard3D({
   const faceStyle: CSSProperties = {
     color: ink.color,
     background: art.background,
-    // Contorno de sombra pelo token do tema do app + brilho na cor do tema do cartão
-    boxShadow: `var(--shadow-elevated), ${cardThemeGlow(card.theme)}`,
+    // Contorno de sombra pelo token do tema do app + brilho na cor da textura
+    boxShadow: `var(--shadow-elevated), ${cardGlow(card.texture)}`,
   };
   const faceClass = 'absolute inset-0 overflow-hidden rounded-[4.6cqw] [backface-visibility:hidden]';
   const glareLayer = canTilt ? (

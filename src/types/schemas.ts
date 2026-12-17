@@ -10,6 +10,8 @@
  */
 import { z } from 'zod';
 
+import { DEFAULT_TIME_ZONE } from '@/lib/dates';
+
 import { isIsoDate, isYearMonth } from '@/lib/dates';
 
 // ------------------------------------------------------------- primitivos
@@ -39,7 +41,6 @@ const optionalText = (max = 500) =>
 
 export const accountTypeSchema = z.enum(['checking', 'savings', 'digital', 'cash', 'benefit']);
 export const cardBrandSchema = z.enum(['visa', 'mastercard', 'elo', 'amex', 'hipercard', 'other']);
-export const cardThemeSchema = z.enum(['orange', 'black', 'blue', 'green', 'purple', 'silver']);
 export const cardTextureSchema = z.enum([
   'focus-orange',
   'black',
@@ -72,6 +73,15 @@ export const goalKindSchema = z.enum(['reserve', 'trip', 'purchase', 'payoff', '
 export const goalFundingModeSchema = z.enum(['manual', 'monthly', 'linkedInvestments', 'linkedDebt']);
 export const goalStatusSchema = z.enum(['active', 'paused', 'done', 'archived']);
 export const themePreferenceSchema = z.enum(['dark', 'light', 'system']);
+/** Fusos do Brasil oferecidos nas Configurações (padrão: Brasília). */
+export const TIME_ZONES = [
+  'America/Sao_Paulo',
+  'America/Noronha',
+  'America/Manaus',
+  'America/Cuiaba',
+  'America/Rio_Branco',
+] as const;
+export const timeZoneSchema = z.enum(TIME_ZONES, { error: 'Escolha um fuso da lista.' });
 export const tipsFrequencySchema = z.enum(['low', 'normal', 'high']);
 export const mascotStateSchema = z.enum([
   'idle',
@@ -119,7 +129,6 @@ export const cardBaseSchema = z.object({
   limit: positiveCents,
   closingDay: dayOfMonth,
   dueDay: dayOfMonth,
-  theme: cardThemeSchema,
   texture: cardTextureSchema,
 });
 export const cardInputSchema = cardBaseSchema;
@@ -370,6 +379,7 @@ export const settingsUpdateSchema = z
   .object({
     theme: themePreferenceSchema,
     monthStartDay: z.int().min(1).max(28, { error: 'Dia entre 1 e 28.' }),
+    timezone: timeZoneSchema,
     reducedMotion: z.boolean(),
     mascotEnabled: z.boolean(),
     tipsFrequency: tipsFrequencySchema,
@@ -458,7 +468,6 @@ const cardEntitySchema = z.object({
   rules: z
     .array(z.object({ fromInvoiceMonth: yearMonthSchema, closingDay: dayOfMonth, dueDay: dayOfMonth }))
     .optional(),
-  theme: cardThemeSchema,
   texture: cardTextureSchema,
 });
 
@@ -560,6 +569,9 @@ const tipEntitySchema = z.object({
 const settingsEntitySchema = z.object({
   theme: themePreferenceSchema,
   monthStartDay: z.int().min(1).max(28),
+  // Único `.default()` do arquivo, e só no schema do que já está salvo (não nas entradas): dados e backups de antes da
+  // Fase 2 não têm o campo e ganham o fuso padrão ao carregar, sem precisar subir a versão do armazenamento.
+  timezone: timeZoneSchema.default(DEFAULT_TIME_ZONE),
   reducedMotion: z.boolean(),
   mascotEnabled: z.boolean(),
   tipsFrequency: tipsFrequencySchema,

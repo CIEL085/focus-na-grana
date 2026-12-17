@@ -32,12 +32,21 @@ import {
 } from '@/components/ui';
 import { LoadError } from '@/features/cards/card-bits';
 import { Loadable, SectionCard } from '@/features/dashboard/bits';
-import { addMonthsToMonth, dateInMonth, monthLabel, monthLabelShort, monthOf, todayISO } from '@/lib/dates';
+import {
+  addMonthsToMonth,
+  financialMonthOf,
+  financialMonthStart,
+  monthLabel,
+  monthLabelShort,
+  monthOf,
+  todayISO,
+} from '@/lib/dates';
 import { formatBRL, formatBRLCompact } from '@/lib/money';
 import { movesWallet, variableAverageByCategory, type ProjectionResult } from '@/lib/projection';
 import {
   useAccounts,
   useCategories,
+  useSettings,
   useGoalsProgress,
   useProjection,
   useProjectionScenario,
@@ -375,20 +384,23 @@ function Simulator({
   onReset: () => void;
 }) {
   const today = todayISO();
-  const start = monthOf(today);
+  const startDay = useSettings().data?.monthStartDay ?? 1;
+  const start = financialMonthOf(today, startDay);
   const categories = useCategories();
   const accounts = useAccounts();
-  const transactions = useTransactions({ from: dateInMonth(addMonthsToMonth(start, -3), 1), to: today });
+  const transactions = useTransactions({ from: financialMonthStart(addMonthsToMonth(start, -3), startDay), to: today });
   const loading = categories.isPending || transactions.isPending || accounts.isPending;
   const options = useMemo(() => {
     if (!categories.data || !transactions.data || !accounts.data) return [];
     const names = new Map(categories.data.map((c) => [c.id, c]));
     // Mesma média da projeção: conta fora da carteira (ex.: vale-refeição) não entra no corte.
-    return [...variableAverageByCategory(transactions.data.filter(movesWallet(accounts.data)), start)]
+    return [
+      ...variableAverageByCategory(transactions.data.filter(movesWallet(accounts.data)), start, undefined, startDay),
+    ]
       .filter(([, avg]) => avg > 0)
       .map(([id, avg]) => ({ id, avg, name: names.get(id)?.name ?? 'Sem categoria', color: names.get(id)?.color }))
       .sort((a, b) => b.avg - a.avg);
-  }, [categories.data, transactions.data, accounts.data, start]);
+  }, [categories.data, transactions.data, accounts.data, start, startDay]);
   const selected = options.find((o) => o.id === draft.categoryId);
   const cutValue = selected ? Math.round((selected.avg * draft.cutPercent) / 100) : 0;
 

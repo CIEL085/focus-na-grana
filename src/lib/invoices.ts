@@ -9,6 +9,7 @@
  *   usa a regra vigente para o seu mês; faturas já fechadas mantêm fechamento, vencimento e status.
  * - Vencimento: `dueDay` do mês do fechamento se `dueDay > closingDay`; senão, do mês seguinte.
  * - Dia 31 em mês curto: o dia é limitado ao último dia do mês (fechamento e vencimento).
+ * - "Fatura atual" = a próxima a vencer (`currentInvoiceMonth`), não necessariamente a que fecha agora.
  */
 import type { Card, Cents, InvoicePayment, IsoDate, Transaction, YearMonth } from '@/types/entities';
 
@@ -164,6 +165,33 @@ export function invoiceStatus(
   if (total <= 0) return 'empty';
   if (today > dueDateOf(card, month)) return 'overdue';
   return 'closed';
+}
+
+/**
+ * Mês da fatura "atual" do cartão = a PRÓXIMA A VENCER: a mais antiga não paga, com lançamentos, cujo vencimento ainda
+ * não passou (vencimento ≥ hoje). Assim, com a fatura de novembro fechada e vencendo em 12/12, ela é a atual até ser
+ * paga ou vencer; depois passa a ser a que está aberta. Sem nenhuma assim (tudo pago, vazio ou vencido), a atual é a
+ * fatura aberta hoje (`invoiceMonthForCard`). Faturas vencidas e não pagas continuam aparecendo como atrasadas.
+ */
+export function currentInvoiceMonth(
+  card: Pick<Card, 'id'> & CardRules,
+  transactions: readonly Transaction[],
+  payments: readonly InvoicePayment[],
+  today: IsoDate,
+): YearMonth {
+  const months = new Set<YearMonth>();
+  for (const tx of transactions) {
+    if (isCreditTransaction(tx) && tx.cardId === card.id) months.add(invoiceMonthOfTransaction(tx, card));
+  }
+  const next = [...months]
+    .sort()
+    .find(
+      (month) =>
+        dueDateOf(card, month) >= today &&
+        !findInvoicePayment(card.id, month, payments) &&
+        invoiceTotal(card, month, transactions) > 0,
+    );
+  return next ?? invoiceMonthForCard(today, card);
 }
 
 export interface FutureInvoice {

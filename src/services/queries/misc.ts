@@ -32,7 +32,8 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: SettingsUpdate) => services.settings.update(patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.all }),
+    // Dia de início do mês e fuso mudam resumo, projeção, atrasos e o "hoje" de tudo: recarrega todas as consultas.
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
 

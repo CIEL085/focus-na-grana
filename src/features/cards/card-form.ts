@@ -4,7 +4,7 @@
  */
 import type { CreditCard3DData } from '@/components/card3d';
 import { formatBRL, parseBRL } from '@/lib/money';
-import type { Card, CardBrand, CardTexture, CardTheme } from '@/types/entities';
+import type { Card, CardBrand, CardTexture } from '@/types/entities';
 import { cardInputSchema, type CardInput } from '@/types/schemas';
 
 export interface CardFormValues {
@@ -16,7 +16,6 @@ export interface CardFormValues {
   limit: string;
   closingDay: string;
   dueDay: string;
-  theme: CardTheme;
   texture: CardTexture;
 }
 
@@ -32,7 +31,6 @@ export const EMPTY_CARD_FORM: CardFormValues = {
   limit: '',
   closingDay: '',
   dueDay: '',
-  theme: 'orange',
   texture: 'focus-orange',
 };
 
@@ -48,7 +46,6 @@ export function cardToFormValues(card: Card): CardFormValues {
     limit: reaisText(card.limit),
     closingDay: String(card.closingDay),
     dueDay: String(card.dueDay),
-    theme: card.theme,
     texture: card.texture,
   };
 }
@@ -93,7 +90,6 @@ export function previewFromForm(values: CardFormValues): CreditCard3DData {
     limit: Math.max(0, parseBRL(values.limit) ?? 0),
     closingDay: day(values.closingDay),
     dueDay: day(values.dueDay),
-    theme: values.theme,
     texture: values.texture,
   };
 }

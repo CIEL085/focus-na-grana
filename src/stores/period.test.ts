@@ -4,8 +4,10 @@ import { currentMonth, isMonthKey, MAX_MONTH, MIN_MONTH, shiftMonth, usePeriod }
 
 describe('period', () => {
   it('formata o mês atual como YYYY-MM', () => {
-    expect(currentMonth(new Date(2026, 0, 31))).toBe('2026-01');
-    expect(currentMonth(new Date(2026, 11, 1))).toBe('2026-12');
+    expect(currentMonth(new Date('2026-01-31T15:00:00Z'))).toBe('2026-01');
+    expect(currentMonth(new Date('2026-12-01T15:00:00Z'))).toBe('2026-12');
+    // 01/01 02:00 UTC ainda é 31/12 em Brasília: o mês atual é dezembro
+    expect(currentMonth(new Date('2027-01-01T02:00:00Z'))).toBe('2026-12');
   });
 
   it('avança e volta meses virando o ano', () => {
