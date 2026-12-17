@@ -12,6 +12,8 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from '@/components/ui';
+import { AccountSection } from '@/features/auth/AccountSection';
+import { isApiMode } from '@/services/config';
 import { useMascot } from '@/stores/mascot';
 import {
   useReducedMotionEffective,
@@ -28,6 +30,11 @@ export function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Configurações" description="Seu perfil, a cara do app, o Fox e os seus dados." />
+      {isApiMode ? (
+        <Section id="conta" title="Conta" description="Com qual e-mail você entrou, sair e excluir a conta.">
+          <AccountSection />
+        </Section>
+      ) : null}
       <Section id="perfil" title="Perfil" description="Como o app te chama e como conta o seu mês.">
         <ProfileSection />
       </Section>

@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { Link, NavLink, useLocation } from 'react-router';
 
 import { BrandMark, cn, springs, Tooltip } from '@/components/ui';
+import { SidebarSignOut } from '@/features/auth/SidebarSignOut';
+import { isApiMode } from '@/services/config';
 import { useReducedMotionEffective } from '@/stores/ui-preferences';
 
 import { matchesNavItem, navGroups } from './nav-items';
@@ -101,7 +103,8 @@ export function Sidebar({ collapsed, onToggle, overlay, onNavigate }: SidebarPro
         ))}
       </nav>
 
-      <div className="border-border border-t p-3">
+      <div className="border-border flex flex-col gap-0.5 border-t p-3">
+        {isApiMode ? <SidebarSignOut collapsed={collapsed} /> : null}
         <Tooltip content="Expandir menu" side="right" disabled={!collapsed}>
           <button
             type="button"
