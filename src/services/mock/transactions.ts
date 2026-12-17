@@ -1,4 +1,4 @@
-import { monthOf } from '@/lib/dates';
+import { financialMonthOf } from '@/lib/dates';
 import { findInvoicePayment, invoiceMonthForCard, withInvoiceMonth } from '@/lib/invoices';
 import { formatBRL, splitInstallments } from '@/lib/money';
 import type { AppData, Transaction } from '@/types/entities';
@@ -31,9 +31,15 @@ const normalize = (text: string): string =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
-function matches(tx: Transaction, filters: TransactionFilters, tagNames: ReadonlyMap<string, string>): boolean {
+function matches(
+  tx: Transaction,
+  filters: TransactionFilters,
+  tagNames: ReadonlyMap<string, string>,
+  startDay: number,
+): boolean {
   const { month, from, to, minAmount, maxAmount } = filters;
-  if (month !== undefined && monthOf(tx.date) !== month) return false;
+  // `month` é o mês financeiro (Configurações → início do mês)
+  if (month !== undefined && financialMonthOf(tx.date, startDay) !== month) return false;
   if (from !== undefined && tx.date < from) return false;
   if (to !== undefined && tx.date > to) return false;
   if (minAmount !== undefined && tx.amount < minAmount) return false;
@@ -193,7 +199,7 @@ export function createTransactionsService(): TransactionsService {
         const tagNames = new Map(state.tags.map((t) => [t.id, t.name]));
         return state.transactions
           .map((t) => viewTransaction(state, t))
-          .filter((tx) => matches(tx, filters, tagNames))
+          .filter((tx) => matches(tx, filters, tagNames, state.settings.monthStartDay))
           .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
       }),
 

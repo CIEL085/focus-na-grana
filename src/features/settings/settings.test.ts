@@ -67,14 +67,20 @@ describe('exportar', () => {
 
 describe('perfil', () => {
   it('nome aparado e dia como número', () => {
-    expect(validateProfileForm({ displayName: '  Ana ', monthStartDay: '5' })).toEqual({
+    expect(validateProfileForm({ displayName: '  Ana ', monthStartDay: '5', timezone: 'America/Manaus' })).toEqual({
       ok: true,
-      patch: { displayName: 'Ana', monthStartDay: 5 },
+      patch: { displayName: 'Ana', monthStartDay: 5, timezone: 'America/Manaus' },
     });
   });
 
+  it('fuso fora da lista dá erro no campo', () => {
+    const result = validateProfileForm({ displayName: 'Ana', monthStartDay: '5', timezone: 'Mars/Olympus' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.timezone).toBe('Escolha um fuso da lista.');
+  });
+
   it('nome vazio e dia fora de 1–28 dão erro no campo', () => {
-    const result = validateProfileForm({ displayName: '  ', monthStartDay: '31' });
+    const result = validateProfileForm({ displayName: '  ', monthStartDay: '31', timezone: 'America/Sao_Paulo' });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.displayName).toBe('Informe o nome.');
@@ -90,8 +96,13 @@ describe('perfil', () => {
       mascotEnabled: true,
       tipsFrequency: 'normal',
       displayName: 'Bia',
+      timezone: 'America/Cuiaba',
     } as const;
-    expect(profileToFormValues(settings)).toEqual({ displayName: 'Bia', monthStartDay: '10' });
+    expect(profileToFormValues(settings)).toEqual({
+      displayName: 'Bia',
+      monthStartDay: '10',
+      timezone: 'America/Cuiaba',
+    });
   });
 });
 

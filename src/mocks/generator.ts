@@ -1027,6 +1027,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       mascotEnabled: true,
       tipsFrequency: 'normal',
       displayName: 'Alex Exemplo',
+      timezone: 'America/Sao_Paulo',
     },
     transfers,
     balanceAdjustments,

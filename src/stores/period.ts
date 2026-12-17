@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { addMonthsToMonth, differenceInCalendarMonths } from '@/lib/dates';
+import { addMonthsToMonth, differenceInCalendarMonths, financialMonthOf, getAppCalendar, todayISO } from '@/lib/dates';
 
 /** Mês de referência no formato `YYYY-MM`. */
 export type MonthKey = `${number}-${number}`;
@@ -19,13 +19,9 @@ export function isMonthKey(value: string): value is MonthKey {
   return MONTH_PATTERN.test(value) && value >= MIN_MONTH && value <= MAX_MONTH;
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-/** Mês atual pelo relógio local. */
+/** Mês financeiro de hoje, no fuso e com o dia de início das Configurações (padrão: Brasília, dia 1 = calendário). */
 export function currentMonth(now: Date = new Date()): MonthKey {
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}` as MonthKey;
+  return financialMonthOf(todayISO(now), getAppCalendar().monthStartDay) as MonthKey;
 }
 
 /**

@@ -11,7 +11,7 @@
  * - saldo do mês positivo → happy
  */
 import { emergencyReserveMonths, type LeftoverStatus } from '@/lib/balances';
-import { addDaysISO, addMonthsToMonth, monthLabel, monthOf } from '@/lib/dates';
+import { addDaysISO, addMonthsToMonth, financialMonthOf, getAppCalendar, monthLabel } from '@/lib/dates';
 import type { GoalPace } from '@/lib/goals';
 import { formatBRL } from '@/lib/money';
 import type { UpcomingBill } from '@/lib/projection';
@@ -124,7 +124,7 @@ export function buildFoxSignals(d: FoxEngineData): FoxSignals {
 
   return {
     month: d.month,
-    isCurrentMonth: d.month === monthOf(d.today),
+    isCurrentMonth: d.month === financialMonthOf(d.today, getAppCalendar().monthStartDay),
     overdue: { count: overdue.length, amount: overdue.reduce((sum, b) => sum + b.amount, 0) },
     overdueInvoices: d.bills
       .filter((b) => b.status === 'overdue' && b.kind === 'invoice')

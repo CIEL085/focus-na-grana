@@ -15,6 +15,7 @@
  * - `Goal.createdAt`: início da meta, base do "progresso linear esperado" (status da meta).
  * - `Investment.name`: nome de exibição do investimento (a §7.4 só tem tipo + instituição).
  * - `Settings.displayName`: nome do perfil (§4.10 "Perfil").
+ * - `Settings.timezone`: fuso horário do usuário (Fase 2).
  * - Entidades `Transfer`, `BalanceAdjustment` e `InvoicePayment` (§4.6.1 e regra de saldo).
  */
 
@@ -272,6 +273,8 @@ export interface Settings {
   theme: ThemePreference;
   /** Dia de início do mês financeiro (1–28). */
   monthStartDay: number;
+  /** Fuso IANA de "hoje" e de "atrasado" (ex.: "America/Sao_Paulo"). Acréscimo da Fase 2. */
+  timezone: string;
   reducedMotion: boolean;
   mascotEnabled: boolean;
   tipsFrequency: TipsFrequency;
