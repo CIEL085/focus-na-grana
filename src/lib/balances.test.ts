@@ -190,6 +190,96 @@ describe('monthSummary', () => {
   });
 });
 
+describe('monthSummary com mês financeiro (monthStartDay)', () => {
+  // Um lançamento variável pago por dia de interesse, valor = número da posição × 1.000
+  const dates = [
+    '2026-12-04',
+    '2026-12-05',
+    '2026-12-14',
+    '2026-12-15',
+    '2026-12-27',
+    '2026-12-28',
+    '2027-01-04',
+    '2027-01-05',
+    '2027-01-14',
+    '2027-01-15',
+    '2027-01-27',
+    '2027-01-28',
+  ];
+  const amountOf = (date: string) => (dates.indexOf(date) + 1) * 1_000;
+  const data = {
+    cards: [],
+    invoicePayments: [],
+    transactions: dates.map((date, i) => tx({ id: String(i), amount: amountOf(date), date })),
+  };
+  const sum = (list: string[]) => list.reduce((acc, d) => acc + amountOf(d), 0);
+
+  it('início no dia 1 é o mês de calendário', () => {
+    const dec = dates.filter((d) => d.startsWith('2026-12'));
+    expect(monthSummary('2026-12', data, '2026-12-10', 1).variable.paid).toBe(sum(dec));
+    expect(monthSummary('2026-12', data, '2026-12-10').variable.paid).toBe(sum(dec));
+  });
+
+  it.each([
+    [5, ['2026-12-05', '2026-12-14', '2026-12-15', '2026-12-27', '2026-12-28', '2027-01-04']],
+    [15, ['2026-12-15', '2026-12-27', '2026-12-28', '2027-01-04', '2027-01-05', '2027-01-14']],
+    [28, ['2026-12-28', '2027-01-04', '2027-01-05', '2027-01-14', '2027-01-15', '2027-01-27']],
+  ] as const)('início no dia %i: dezembro vai do dia %i a %i do mês seguinte', (startDay, expected) => {
+    const s = monthSummary('2026-12', data, '2027-01-10', startDay);
+    expect(s.variable.paid).toBe(sum([...expected]));
+    expect(s.expenses.total).toBe(sum([...expected]));
+  });
+
+  it('os meses financeiros consecutivos não repetem nem perdem lançamento', () => {
+    const months = ['2026-11', '2026-12', '2027-01', '2027-02'];
+    for (const startDay of [1, 5, 15, 28]) {
+      const total = months.reduce((acc, m) => acc + monthSummary(m, data, '2027-01-10', startDay).variable.paid, 0);
+      expect(total).toBe(sum(dates));
+    }
+  });
+
+  it('receitas e atrasadas seguem o mês financeiro', () => {
+    const d = {
+      cards: [],
+      invoicePayments: [],
+      transactions: [
+        tx({ id: 'i', kind: 'income', amount: 500_000, date: '2026-12-04', status: 'pending' }),
+        tx({ id: 'o', amount: 9_000, date: '2026-12-04', status: 'pending' }),
+      ],
+    };
+    const nov = monthSummary('2026-11', d, '2026-12-10', 5);
+    expect(nov.income.expected).toBe(500_000);
+    expect(nov.overdue).toEqual({ count: 1, amount: 9_000 });
+    const dec = monthSummary('2026-12', d, '2026-12-10', 5);
+    expect(dec.income.total).toBe(0);
+    expect(dec.overdue.count).toBe(0);
+  });
+
+  it('a fatura pesa no mês financeiro do vencimento (a identidade da fatura não muda)', () => {
+    // Fecha dia 25, vence dia 3: a fatura de dezembro (fecha 25/12) vence em 03/01/2027
+    const c = { ...card, closingDay: 25, dueDay: 3 };
+    const d = {
+      cards: [c],
+      invoicePayments: [],
+      transactions: [
+        tx({
+          id: 'x',
+          amount: 30_000,
+          date: '2026-12-10',
+          paymentMethod: 'credit',
+          accountId: undefined,
+          cardId: 'c1',
+        }),
+      ],
+    };
+    expect(monthSummary('2027-01', d, '2026-12-10', 1).invoices.toPay).toBe(30_000);
+    expect(monthSummary('2026-12', d, '2026-12-10', 1).invoices.toPay).toBe(0);
+    // Com o mês começando no dia 5, 03/01 ainda é dezembro financeiro
+    expect(monthSummary('2026-12', d, '2026-12-10', 5).invoices.toPay).toBe(30_000);
+    expect(monthSummary('2027-01', d, '2026-12-10', 5).invoices.toPay).toBe(0);
+  });
+});
+
 describe('sobra prevista', () => {
   it('projectedLeftover = carteira − a pagar', () => {
     expect(projectedLeftover(500_000, { expenses: { paid: 0, toPay: 320_000, total: 320_000 } })).toBe(180_000);
@@ -237,11 +327,78 @@ describe('patrimônio', () => {
   it('netWorth = carteira + investimentos − dívidas', () => {
     const result = netWorth({
       ...empty,
+      cards: [],
       accounts: [acc('a1', 400_000)],
       investments: [inv(1_000_000), inv(500_000)],
       debts: [debt({})],
     });
-    expect(result).toEqual({ wallet: 400_000, investments: 1_500_000, debts: 300_000, total: 1_600_000 });
+    expect(result).toEqual({
+      wallet: 400_000,
+      investments: 1_500_000,
+      debts: 300_000,
+      invoices: 0,
+      total: 1_600_000,
+    });
+  });
+
+  describe('fatura em aberto desconta do patrimônio', () => {
+    // Cartão fecha dia 5, vence dia 12. Hoje 10/12/2026: a fatura aberta é a 2027-01 (compras de 05/12 em diante).
+    const credit = (id: string, amount: number, date: string, extra: Partial<Transaction> = {}): Transaction =>
+      tx({
+        id,
+        amount,
+        date,
+        paymentMethod: 'credit',
+        accountId: undefined,
+        cardId: 'c1',
+        status: 'pending',
+        ...extra,
+      });
+    const base = { accounts: [acc('a1', 400_000)], investments: [inv(100_000)], debts: [] as Debt[], cards: [card] };
+    const today = '2026-12-10';
+
+    it('soma a aberta e as fechadas ainda não pagas', () => {
+      const result = netWorth(
+        {
+          ...base,
+          ...empty,
+          transactions: [
+            credit('a', 30_000, '2026-12-06'), // fatura 2027-01 (aberta)
+            credit('b', 20_000, '2026-11-20'), // fatura 2026-12 (fechou em 05/12, vence 12/12, não paga)
+            credit('c', 10_000, '2026-10-20'), // fatura 2026-11 (paga)
+          ],
+          invoicePayments: [
+            { id: 'p', cardId: 'c1', accountId: 'a1', invoiceMonth: '2026-11', amount: 10_000, date: '2026-11-12' },
+          ],
+        },
+        today,
+      );
+      expect(result.invoices).toBe(50_000);
+      expect(result.total).toBe(400_000 - 10_000 + 100_000 - 50_000); // a fatura de novembro saiu da conta
+    });
+
+    it('parcelas de faturas futuras só entram quando a fatura abre', () => {
+      const parcelas = [1, 2, 3].map((n) =>
+        credit(`p${n}`, 10_000, '2026-12-06', { installment: { n, total: 3 }, purchaseId: 'x' }),
+      );
+      const result = netWorth({ ...base, ...empty, transactions: parcelas }, today);
+      expect(result.invoices).toBe(10_000); // só a parcela 1 (fatura 2027-01); 2 e 3 estão em 2027-02/03
+    });
+
+    it('fatura paga não desconta mais', () => {
+      const result = netWorth(
+        {
+          ...base,
+          ...empty,
+          transactions: [credit('a', 30_000, '2026-12-06')],
+          invoicePayments: [
+            { id: 'p', cardId: 'c1', accountId: 'a1', invoiceMonth: '2027-01', amount: 30_000, date: '2026-12-10' },
+          ],
+        },
+        today,
+      );
+      expect(result.invoices).toBe(0);
+    });
   });
 
   it('reserva de emergência cobre N meses', () => {

@@ -40,9 +40,35 @@ function dateParts(iso: IsoDate): { y: number; m: number; d: number } {
   return { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) };
 }
 
-/** Data local de hoje em `YYYY-MM-DD` (aceita `now` para testes). */
-export function todayISO(now: Date = new Date()): IsoDate {
-  return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/** Fuso padrão do app (Configurações → `timezone`). */
+export const DEFAULT_TIME_ZONE = 'America/Sao_Paulo';
+
+/**
+ * Configuração de calendário do app: fuso de "hoje" e dia de início do mês financeiro. É preenchida a partir das
+ * Configurações (`setAppCalendar`) para que o `todayISO()` sem argumentos, usado por todas as telas, siga o fuso
+ * escolhido. As funções de cálculo (resumo, projeção...) NÃO leem isto: recebem `today` e `monthStartDay` por parâmetro.
+ */
+const appCalendar = { timeZone: DEFAULT_TIME_ZONE, monthStartDay: 1 };
+
+export function setAppCalendar(config: { timeZone?: string; monthStartDay?: number }): void {
+  if (config.timeZone !== undefined) appCalendar.timeZone = config.timeZone;
+  if (config.monthStartDay !== undefined) appCalendar.monthStartDay = config.monthStartDay;
+}
+
+export const getAppCalendar = (): Readonly<typeof appCalendar> => appCalendar;
+
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Data de hoje em `YYYY-MM-DD` no fuso `timeZone` (padrão: o das Configurações). Aceita `now` para testes. */
+export function todayISO(now: Date = new Date(), timeZone: string = appCalendar.timeZone): IsoDate {
+  let formatter = dayFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    dayFormatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('year').padStart(4, '0')}-${part('month')}-${part('day')}`;
 }
 
 /** Mês de uma data ISO: "2026-12-10" → "2026-12". */
@@ -106,7 +132,40 @@ export function parseIsoDate(iso: IsoDate): Date {
 
 /** `Date` → `YYYY-MM-DD` (local). */
 export function toIsoDate(date: Date): IsoDate {
-  return todayISO(date);
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// ------------------------------------------------------------ mês financeiro
+
+/**
+ * Mês financeiro (`monthStartDay` = D, 1–28): o mês `YYYY-MM` vai do dia D desse mês até o dia D−1 do mês seguinte
+ * (D = 1 é o mês de calendário). Ex.: D = 5 → "2026-12" é 05/12/2026 a 04/01/2027. Se D for maior que o último dia
+ * de um mês (só ocorreria com D ≥ 29, que o schema não aceita), o início é o último dia desse mês.
+ */
+export function financialMonthStart(ym: YearMonth, startDay: number): IsoDate {
+  return dateInMonth(ym, startDay);
+}
+
+/** Último dia do mês financeiro `ym` (o dia anterior ao início do seguinte). */
+export function financialMonthEnd(ym: YearMonth, startDay: number): IsoDate {
+  return addDaysISO(dateInMonth(addMonthsToMonth(ym, 1), startDay), -1);
+}
+
+/** Mês financeiro em que cai uma data: "2026-12-04" com D = 5 → "2026-11". */
+export function financialMonthOf(iso: IsoDate, startDay: number): YearMonth {
+  const month = monthOf(iso);
+  const start = Math.min(Math.max(1, Math.trunc(startDay)), daysInMonth(month));
+  return Number(iso.slice(8, 10)) >= start ? month : addMonthsToMonth(month, -1);
+}
+
+/** Quantidade de dias do mês financeiro. */
+export function daysInFinancialMonth(ym: YearMonth, startDay: number): number {
+  return differenceInDays(financialMonthEnd(ym, startDay), financialMonthStart(ym, startDay)) + 1;
+}
+
+/** Data com o dia do mês `day` (ex.: dia 10) que cai dentro do mês financeiro `ym`. */
+export function dateInFinancialMonth(ym: YearMonth, day: number, startDay: number): IsoDate {
+  return day >= startDay ? dateInMonth(ym, day) : dateInMonth(addMonthsToMonth(ym, 1), day);
 }
 
 /** Formata uma data ISO em pt-BR. Padrão "10/12/2026"; aceita padrões do date-fns ("d 'de' MMM"). */
