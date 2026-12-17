@@ -13,19 +13,19 @@ Resumo da divisão de trabalho:
 
 ## 1. Convenções
 
-| Assunto           | Regra                                                                                                                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nomes             | Tabelas e colunas em `snake_case`; as entidades TS são `camelCase`. O mapeamento está na §2.                                                                                                                           |
-| Dinheiro          | `bigint` em centavos. O PostgREST devolve número JSON (seguro até 2^53). Parâmetros de RPC também em centavos.                                                                                                         |
-| Datas             | Coluna `date` ⇄ string `YYYY-MM-DD`. Mês de fatura: `text` `YYYY-MM`.                                                                                                                                                  |
-| Ids               | `uuid`. O front pode mandar o próprio `id` no insert REST. Nas RPCs o banco gera.                                                                                                                                      |
-| `user_id`         | Todas as tabelas da pessoa têm `user_id` com padrão `auth.uid()`: **não envie** `user_id` nos inserts.                                                                                                                 |
-| `updated_at`      | Atualizado por trigger. Não envie.                                                                                                                                                                                     |
-| Status `overdue`  | **Nunca é gravado.** Só existe `paid` e `pending`. O serviço calcula `overdue` na leitura (pendente com data passada; no crédito, fatura vencida e não paga), como o mock faz em `viewTransaction`.                    |
-| "Hoje"            | No banco é a data no fuso `profiles.timezone` (`private.user_today()`). Use o mesmo critério no front.                                                                                                                 |
-| Funções internas  | Ficam no schema `private` (fora da API). Só as de `public` são o contrato.                                                                                                                                              |
-| Nome dos params   | Toda RPC usa parâmetros com prefixo `p_` (`supabase.rpc('pay_invoice', { p_card_id, ... })`). Chaves dos `jsonb` de entrada e de saída são **snake_case** (as mesmas colunas).                                         |
-| Paginação         | O Supabase corta cada consulta em **1.000 linhas** (`api.max_rows`). `transactions` (e, com o tempo, `goal_contributions`, `transaction_tags`) precisam paginar com `.range(a, b)` com ordenação estável (`date desc, id desc`) até vir menos que o tamanho da página. |
+| Assunto          | Regra                                                                                                                                                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nomes            | Tabelas e colunas em `snake_case`; as entidades TS são `camelCase`. O mapeamento está na §2.                                                                                                                                                                           |
+| Dinheiro         | `bigint` em centavos. O PostgREST devolve número JSON (seguro até 2^53). Parâmetros de RPC também em centavos.                                                                                                                                                         |
+| Datas            | Coluna `date` ⇄ string `YYYY-MM-DD`. Mês de fatura: `text` `YYYY-MM`.                                                                                                                                                                                                  |
+| Ids              | `uuid`. O front pode mandar o próprio `id` no insert REST. Nas RPCs o banco gera.                                                                                                                                                                                      |
+| `user_id`        | Todas as tabelas da pessoa têm `user_id` com padrão `auth.uid()`: **não envie** `user_id` nos inserts.                                                                                                                                                                 |
+| `updated_at`     | Atualizado por trigger. Não envie.                                                                                                                                                                                                                                     |
+| Status `overdue` | **Nunca é gravado.** Só existe `paid` e `pending`. O serviço calcula `overdue` na leitura (pendente com data passada; no crédito, fatura vencida e não paga), como o mock faz em `viewTransaction`.                                                                    |
+| "Hoje"           | No banco é a data no fuso `profiles.timezone` (`private.user_today()`). Use o mesmo critério no front.                                                                                                                                                                 |
+| Funções internas | Ficam no schema `private` (fora da API). Só as de `public` são o contrato.                                                                                                                                                                                             |
+| Nome dos params  | Toda RPC usa parâmetros com prefixo `p_` (`supabase.rpc('pay_invoice', { p_card_id, ... })`). Chaves dos `jsonb` de entrada e de saída são **snake_case** (as mesmas colunas).                                                                                         |
+| Paginação        | O Supabase corta cada consulta em **1.000 linhas** (`api.max_rows`). `transactions` (e, com o tempo, `goal_contributions`, `transaction_tags`) precisam paginar com `.range(a, b)` com ordenação estável (`date desc, id desc`) até vir menos que o tamanho da página. |
 
 ## 2. Tabelas e mapeamento das entidades
 
@@ -35,14 +35,14 @@ Resumo da divisão de trabalho:
 
 Criada por trigger no cadastro. Sem `insert`/`delete` pelo app: leia e atualize a própria linha.
 
-| Entidade (`Settings`) | Coluna            | Notas                                              |
-| --------------------- | ----------------- | -------------------------------------------------- |
-| `theme`               | `theme`           | `dark \| light \| system` (padrão `system`)        |
-| `monthStartDay`       | `month_start_day` | 1 a 28 (padrão 1)                                  |
-| `reducedMotion`       | `reduced_motion`  | boolean (padrão false)                             |
-| `mascotEnabled`       | `mascot_enabled`  | boolean (padrão true)                              |
-| `tipsFrequency`       | `tips_frequency`  | `low \| normal \| high` (padrão `normal`)          |
-| `displayName`         | `display_name`    | até 40 caracteres; padrão: nome do cadastro/e-mail |
+| Entidade (`Settings`) | Coluna            | Notas                                               |
+| --------------------- | ----------------- | --------------------------------------------------- |
+| `theme`               | `theme`           | `dark \| light \| system` (padrão `system`)         |
+| `monthStartDay`       | `month_start_day` | 1 a 28 (padrão 1)                                   |
+| `reducedMotion`       | `reduced_motion`  | boolean (padrão false)                              |
+| `mascotEnabled`       | `mascot_enabled`  | boolean (padrão true)                               |
+| `tipsFrequency`       | `tips_frequency`  | `low \| normal \| high` (padrão `normal`)           |
+| `displayName`         | `display_name`    | até 40 caracteres; padrão: nome do cadastro/e-mail  |
 | — (novo)              | `timezone`        | padrão `America/Sao_Paulo`; fuso inválido = `P0V01` |
 
 ### `accounts` (← `Account`)
@@ -53,13 +53,13 @@ Criada por trigger no cadastro. Sem `insert`/`delete` pelo app: leia e atualize 
 
 ### `cards` (← `Card`) e `card_rules` (← `Card.rules`)
 
-| Entidade (`Card`)                | Coluna                                                            |
-| -------------------------------- | ----------------------------------------------------------------- |
-| `id`, `nickname`, `bank`, `brand`, `last4`, `texture` | mesmos nomes                              |
-| `limit`                          | `credit_limit` (`limit` é palavra reservada)                      |
-| `closingDay`, `dueDay`           | `closing_day`, `due_day` (sempre a regra mais recente)            |
-| `theme`                          | **não existe** (decisão 2: só a textura)                          |
-| `rules?: CardRule[]`             | linhas de `card_rules` do cartão: `from_invoice_month`, `closing_day`, `due_day`. **Sem linhas = `rules` ausente.** |
+| Entidade (`Card`)                                     | Coluna                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`, `nickname`, `bank`, `brand`, `last4`, `texture` | mesmos nomes                                                                                                        |
+| `limit`                                               | `credit_limit` (`limit` é palavra reservada)                                                                        |
+| `closingDay`, `dueDay`                                | `closing_day`, `due_day` (sempre a regra mais recente)                                                              |
+| `theme`                                               | **não existe** (decisão 2: só a textura)                                                                            |
+| `rules?: CardRule[]`                                  | linhas de `card_rules` do cartão: `from_invoice_month`, `closing_day`, `due_day`. **Sem linhas = `rules` ausente.** |
 
 `last4` tem `CHECK ~ '^[0-9]{4}$'`; não há coluna para número completo, CVV ou validade.
 Criar cartão: `insert` REST (sem `card_rules`). **Editar cartão: sempre `update_card`** (ele cuida da regra nova).
@@ -74,16 +74,16 @@ Nome da tag é único por pessoa sem diferenciar maiúsculas.
 
 ### `transactions` (← `Transaction`) e `transaction_tags` (← `Transaction.tagIds`)
 
-| Entidade                              | Coluna(s)                                                                                      |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `kind`, `amount`, `date`, `description` | mesmos nomes (`amount` sempre > 0)                                                           |
-| `categoryId`, `accountId`, `cardId`   | `category_id`, `account_id`, `card_id`                                                         |
-| `paymentMethod`                       | `payment_method`                                                                               |
-| `installment?: { n, total }`          | `installment_n`, `installment_total` (ambos nulos ou ambos preenchidos)                        |
-| `recurrence?: { frequency, endDate }` | `recurrence_frequency` (`monthly \| yearly`), `recurrence_end_date`                            |
-| `status`                              | `status` (`paid \| pending`; `overdue` é calculado, ver §1)                                    |
-| `purchaseId`, `debtId`, `invoiceMonth`| `purchase_id`, `debt_id`, `invoice_month`                                                      |
-| `tagIds`                              | linhas de `transaction_tags` (`transaction_id`, `tag_id`): `select('*, transaction_tags(tag_id)')` |
+| Entidade                                | Coluna(s)                                                                                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `kind`, `amount`, `date`, `description` | mesmos nomes (`amount` sempre > 0)                                                                 |
+| `categoryId`, `accountId`, `cardId`     | `category_id`, `account_id`, `card_id`                                                             |
+| `paymentMethod`                         | `payment_method`                                                                                   |
+| `installment?: { n, total }`            | `installment_n`, `installment_total` (ambos nulos ou ambos preenchidos)                            |
+| `recurrence?: { frequency, endDate }`   | `recurrence_frequency` (`monthly \| yearly`), `recurrence_end_date`                                |
+| `status`                                | `status` (`paid \| pending`; `overdue` é calculado, ver §1)                                        |
+| `purchaseId`, `debtId`, `invoiceMonth`  | `purchase_id`, `debt_id`, `invoice_month`                                                          |
+| `tagIds`                                | linhas de `transaction_tags` (`transaction_id`, `tag_id`): `select('*, transaction_tags(tag_id)')` |
 
 Restrições: `CHECK` de crédito (`payment_method = 'credit'` ⇒ `card_id` e `invoice_month` preenchidos, `account_id` nulo,
 `kind <> 'income'`; fora do crédito ⇒ sem cartão nem fatura), pago fora do crédito exige `account_id`.
@@ -110,17 +110,17 @@ paga, −1 quando volta a pendente ou é apagada. Não escreva esse campo à mã
 
 ### `goals` (← `Goal`), `goal_investments` (← `Goal.linkedInvestmentIds`), `goal_contributions` (← `GoalContribution`)
 
-| Entidade (`Goal`)      | Coluna                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `targetAmount`, `initialAmount` | `target_amount`, `initial_amount`                                      |
-| `createdAt` (**data**) | **`start_date`** (`created_at` é o carimbo de gravação, não usar)               |
-| `deadline`, `kind`, `icon`, `color`, `cover`, `description` | mesmos nomes                                       |
-| `fundingMode`          | `funding_mode` (`manual \| monthly \| linkedInvestments \| linkedDebt`)         |
-| `monthlyContribution`  | `monthly_contribution`                                                          |
-| `linkedInvestmentIds`  | linhas de `goal_investments` (`goal_id`, `investment_id`)                       |
-| `linkedDebtId`         | `linked_debt_id`                                                                |
-| `milestones`           | `milestones` (`int[]`, padrão `{25,50,75,100}`)                                 |
-| `priority`, `status`   | `priority` (única entre as não arquivadas), `status`                            |
+| Entidade (`Goal`)                                           | Coluna                                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `targetAmount`, `initialAmount`                             | `target_amount`, `initial_amount`                                       |
+| `createdAt` (**data**)                                      | **`start_date`** (`created_at` é o carimbo de gravação, não usar)       |
+| `deadline`, `kind`, `icon`, `color`, `cover`, `description` | mesmos nomes                                                            |
+| `fundingMode`                                               | `funding_mode` (`manual \| monthly \| linkedInvestments \| linkedDebt`) |
+| `monthlyContribution`                                       | `monthly_contribution`                                                  |
+| `linkedInvestmentIds`                                       | linhas de `goal_investments` (`goal_id`, `investment_id`)               |
+| `linkedDebtId`                                              | `linked_debt_id`                                                        |
+| `milestones`                                                | `milestones` (`int[]`, padrão `{25,50,75,100}`)                         |
+| `priority`, `status`                                        | `priority` (única entre as não arquivadas), `status`                    |
 
 `status` gravado pode estar "velho" (ex.: `active` com meta já batida por causa de um investimento vinculado). O status
 que o app mostra é o **efetivo**: ativa/concluída seguem o progresso, pausada/arquivada não mudam sozinhas. As RPCs de
@@ -152,36 +152,36 @@ uuid). **Meta** = linha de `goals` + `linked_investment_ids` + `effective_status
 Parâmetros `jsonb` de entrada (itens de lançamento, patches, metas, dívidas): só as chaves snake_case listadas.
 Em patches, chave ausente ou `null` = não mexe (exceção: `account_id`, onde `null` tira a conta, e `cover`).
 
-| RPC | Assinatura | Retorno | Método de `Services` |
-| --- | ---------- | ------- | -------------------- |
-| `create_transactions` | `(p_items jsonb)`: array de itens com `kind, amount, date, description, category_id, payment_method`, e opcionais `account_id, card_id, tag_ids[], installments, recurrence_frequency, recurrence_end_date, status, debt_id` | array de lançamentos criados (uma linha por parcela) | `transactions.create`, `transactions.createMany` |
-| `update_transaction` | `(p_id uuid, p_patch jsonb)`: `kind, amount, date, description, category_id, tag_ids, payment_method, account_id, card_id, recurrence_frequency, recurrence_end_date, status, debt_id` | lançamento | `transactions.update` |
-| `remove_transaction` | `(p_id uuid, p_whole_purchase boolean default false)` | `void` | `transactions.remove` |
-| `mark_transaction_paid` | `(p_id uuid, p_account_id uuid default null)` | lançamento | `transactions.markPaid` |
-| `mark_transaction_pending` | `(p_id uuid)` | lançamento | `transactions.markPending` |
-| `update_card` | `(p_id uuid, p_patch jsonb)`: `nickname, bank, brand, last4, credit_limit, closing_day, due_day, texture` | cartão (com `rules`) | `cards.update` |
-| `pay_invoice` | `(p_card_id uuid, p_invoice_month text, p_account_id uuid, p_date date default null, p_expected_amount bigint default null)` | linha de `invoice_payments` | `cards.payInvoice` |
-| `transfer_between_accounts` | `(p_from_account_id uuid, p_to_account_id uuid, p_amount bigint, p_date date default null, p_note text default null)` | linha de `transfers` | `accounts.transfer` |
-| `adjust_account_balance` | `(p_account_id uuid, p_actual_balance bigint, p_date date default null, p_note text default null)` | linha de `balance_adjustments` | `accounts.adjustBalance` |
-| `create_debt` | `(p_debt jsonb)`: `name, type, installment_amount, installments_total, due_day, category_id` + opcionais `total_amount, installments_paid, interest_rate` | linha de `debts` | `debts.create` |
-| `update_debt` | `(p_id uuid, p_patch jsonb)`: mesmas chaves (`interest_rate: null` apaga) | linha de `debts` | `debts.update` |
-| `remove_debt` | `(p_id uuid)` | `void` | `debts.remove` |
-| `pay_debt_installment` | `(p_debt_id uuid, p_account_id uuid)` | `{ debt, transaction }` | `debts.payInstallment` |
-| `create_goal` | `(p_goal jsonb)`: `name, target_amount, deadline, kind, icon, color, funding_mode` + opcionais `initial_amount, start_date, cover, description, monthly_contribution, linked_investment_ids[], linked_debt_id, milestones[], priority, status` | meta | `goals.create` |
-| `update_goal` | `(p_id uuid, p_patch jsonb)`: mesmas chaves (`cover: null` apaga a capa) | meta | `goals.update` |
-| `add_goal_contribution` | `(p_goal_id uuid, p_amount bigint, p_date date default null, p_note text default null)` | `{ contribution, goal, before_current, after_current, target, completed }` | `goals.addContribution` |
-| `pause_goal` / `archive_goal` / `resume_goal` | `(p_id uuid)` | meta | `goals.pause` / `archive` / `resume` |
-| `reorder_goals` | `(p_ids uuid[])` | array de metas na nova ordem | `goals.reorder` |
-| `duplicate_goal` | `(p_id uuid)` | meta | `goals.duplicate` |
-| `reorder_categories` | `(p_ids uuid[])` | array de linhas de `categories` na nova ordem | `categories.reorder` |
-| `import_app_data` | `(p_payload jsonb)`: um `AppData` da Fase 1 **como está** (camelCase) | contagem por tabela | `data.importAppData` (outro agente) |
-| `delete_account` | `()` | `void` | "Excluir minha conta" |
+| RPC                                           | Assinatura                                                                                                                                                                                                                                     | Retorno                                                                    | Método de `Services`                             |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
+| `create_transactions`                         | `(p_items jsonb)`: array de itens com `kind, amount, date, description, category_id, payment_method`, e opcionais `account_id, card_id, tag_ids[], installments, recurrence_frequency, recurrence_end_date, status, debt_id`                   | array de lançamentos criados (uma linha por parcela)                       | `transactions.create`, `transactions.createMany` |
+| `update_transaction`                          | `(p_id uuid, p_patch jsonb)`: `kind, amount, date, description, category_id, tag_ids, payment_method, account_id, card_id, recurrence_frequency, recurrence_end_date, status, debt_id`                                                         | lançamento                                                                 | `transactions.update`                            |
+| `remove_transaction`                          | `(p_id uuid, p_whole_purchase boolean default false)`                                                                                                                                                                                          | `void`                                                                     | `transactions.remove`                            |
+| `mark_transaction_paid`                       | `(p_id uuid, p_account_id uuid default null)`                                                                                                                                                                                                  | lançamento                                                                 | `transactions.markPaid`                          |
+| `mark_transaction_pending`                    | `(p_id uuid)`                                                                                                                                                                                                                                  | lançamento                                                                 | `transactions.markPending`                       |
+| `update_card`                                 | `(p_id uuid, p_patch jsonb)`: `nickname, bank, brand, last4, credit_limit, closing_day, due_day, texture`                                                                                                                                      | cartão (com `rules`)                                                       | `cards.update`                                   |
+| `pay_invoice`                                 | `(p_card_id uuid, p_invoice_month text, p_account_id uuid, p_date date default null, p_expected_amount bigint default null)`                                                                                                                   | linha de `invoice_payments`                                                | `cards.payInvoice`                               |
+| `transfer_between_accounts`                   | `(p_from_account_id uuid, p_to_account_id uuid, p_amount bigint, p_date date default null, p_note text default null)`                                                                                                                          | linha de `transfers`                                                       | `accounts.transfer`                              |
+| `adjust_account_balance`                      | `(p_account_id uuid, p_actual_balance bigint, p_date date default null, p_note text default null)`                                                                                                                                             | linha de `balance_adjustments`                                             | `accounts.adjustBalance`                         |
+| `create_debt`                                 | `(p_debt jsonb)`: `name, type, installment_amount, installments_total, due_day, category_id` + opcionais `total_amount, installments_paid, interest_rate`                                                                                      | linha de `debts`                                                           | `debts.create`                                   |
+| `update_debt`                                 | `(p_id uuid, p_patch jsonb)`: mesmas chaves (`interest_rate: null` apaga)                                                                                                                                                                      | linha de `debts`                                                           | `debts.update`                                   |
+| `remove_debt`                                 | `(p_id uuid)`                                                                                                                                                                                                                                  | `void`                                                                     | `debts.remove`                                   |
+| `pay_debt_installment`                        | `(p_debt_id uuid, p_account_id uuid)`                                                                                                                                                                                                          | `{ debt, transaction }`                                                    | `debts.payInstallment`                           |
+| `create_goal`                                 | `(p_goal jsonb)`: `name, target_amount, deadline, kind, icon, color, funding_mode` + opcionais `initial_amount, start_date, cover, description, monthly_contribution, linked_investment_ids[], linked_debt_id, milestones[], priority, status` | meta                                                                       | `goals.create`                                   |
+| `update_goal`                                 | `(p_id uuid, p_patch jsonb)`: mesmas chaves (`cover: null` apaga a capa)                                                                                                                                                                       | meta                                                                       | `goals.update`                                   |
+| `add_goal_contribution`                       | `(p_goal_id uuid, p_amount bigint, p_date date default null, p_note text default null)`                                                                                                                                                        | `{ contribution, goal, before_current, after_current, target, completed }` | `goals.addContribution`                          |
+| `pause_goal` / `archive_goal` / `resume_goal` | `(p_id uuid)`                                                                                                                                                                                                                                  | meta                                                                       | `goals.pause` / `archive` / `resume`             |
+| `reorder_goals`                               | `(p_ids uuid[])`                                                                                                                                                                                                                               | array de metas na nova ordem                                               | `goals.reorder`                                  |
+| `duplicate_goal`                              | `(p_id uuid)`                                                                                                                                                                                                                                  | meta                                                                       | `goals.duplicate`                                |
+| `reorder_categories`                          | `(p_ids uuid[])`                                                                                                                                                                                                                               | array de linhas de `categories` na nova ordem                              | `categories.reorder`                             |
+| `import_app_data`                             | `(p_payload jsonb)`: um `AppData` da Fase 1 **como está** (camelCase)                                                                                                                                                                          | contagem por tabela                                                        | `data.importAppData` (outro agente)              |
+| `delete_account`                              | `()`                                                                                                                                                                                                                                           | `void`                                                                     | "Excluir minha conta"                            |
 
 Notas por RPC:
 
 - **`create_transactions`**: valida todos os itens e grava numa transação (se um falhar, nenhum entra). Parcelado:
   `installments` > 1 só no crédito; centavos que sobram vão na 1ª parcela; todas ganham o mesmo `purchase_id`;
-  `invoice_month` da parcela *n* = fatura base + (*n* − 1) meses, pela regra do cartão vigente no mês da compra
+  `invoice_month` da parcela _n_ = fatura base + (_n_ − 1) meses, pela regra do cartão vigente no mês da compra
   (`src/lib/invoices.ts`: compra com dia **anterior** ao fechamento cai na fatura do próprio mês). Status padrão: crédito
   `pending`; senão `paid` se a data é ≤ hoje e há conta; `overdue` vira `pending`. Compra em fatura já paga: conflito.
 - **`update_transaction`**: descrição, categoria e tags valem para a compra inteira (menos parcelas de fatura paga);
@@ -211,29 +211,29 @@ Notas por RPC:
 
 As RPCs levantam exceções com `errcode` próprio. O PostgREST devolve `{ code, message, hint, details }`.
 
-| Código | Origem | Vira | Detalhe |
-| ------ | ------ | ---- | ------- |
-| `P0V01` | RPC (validação) | `ValidationError([{ path: hint, message }])` | `hint` = campo **camelCase da entidade TS** (`amount`, `categoryId`, `cardId`, `expectedAmount`, `recurrence.endDate`...); `message` já está em pt-BR, igual à do mock |
-| `P0C01` | RPC ou trigger (conflito com o estado) | `ConflictError(message)` | também vem dos triggers (fatura paga, categoria com lançamentos, investimento que sustenta uma meta, dívida quitada) |
-| `P0N01` | RPC (não encontrado) | `NotFoundError(hint)` | `hint` = nome da entidade (`Lançamento`, `Cartão`, `Conta`, `Meta`...); `message` já é "`<entidade> não encontrado(a).`" |
-| `PGRST116` | REST `.single()` sem linha | `NotFoundError(<entidade do serviço>)` | |
-| `23505` | único | depende da restrição (abaixo) | `error.details`/mensagem traz o nome da restrição |
-| `23503` | FK | depende da restrição (abaixo) | |
-| `23514` | CHECK | `ValidationError` genérico ("Dados inválidos.") | só acontece se o front deixou passar algo que o Zod pegaria |
-| `42501` | RLS / privilégio | `PersistenceError` ou erro genérico | linha de outra pessoa nunca aparece: um `update`/`delete` de id alheio afeta 0 linhas |
-| rede / 5xx | | `PersistenceError` ("Sem conexão: a alteração não foi salva.") | |
+| Código     | Origem                                 | Vira                                                           | Detalhe                                                                                                                                                                |
+| ---------- | -------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `P0V01`    | RPC (validação)                        | `ValidationError([{ path: hint, message }])`                   | `hint` = campo **camelCase da entidade TS** (`amount`, `categoryId`, `cardId`, `expectedAmount`, `recurrence.endDate`...); `message` já está em pt-BR, igual à do mock |
+| `P0C01`    | RPC ou trigger (conflito com o estado) | `ConflictError(message)`                                       | também vem dos triggers (fatura paga, categoria com lançamentos, investimento que sustenta uma meta, dívida quitada)                                                   |
+| `P0N01`    | RPC (não encontrado)                   | `NotFoundError(hint)`                                          | `hint` = nome da entidade (`Lançamento`, `Cartão`, `Conta`, `Meta`...); `message` já é "`<entidade> não encontrado(a).`"                                               |
+| `PGRST116` | REST `.single()` sem linha             | `NotFoundError(<entidade do serviço>)`                         |                                                                                                                                                                        |
+| `23505`    | único                                  | depende da restrição (abaixo)                                  | `error.details`/mensagem traz o nome da restrição                                                                                                                      |
+| `23503`    | FK                                     | depende da restrição (abaixo)                                  |                                                                                                                                                                        |
+| `23514`    | CHECK                                  | `ValidationError` genérico ("Dados inválidos.")                | só acontece se o front deixou passar algo que o Zod pegaria                                                                                                            |
+| `42501`    | RLS / privilégio                       | `PersistenceError` ou erro genérico                            | linha de outra pessoa nunca aparece: um `update`/`delete` de id alheio afeta 0 linhas                                                                                  |
+| rede / 5xx |                                        | `PersistenceError` ("Sem conexão: a alteração não foi salva.") |                                                                                                                                                                        |
 
 Restrições únicas e de FK que o serviço precisa traduzir (o nome vem na mensagem do Postgres):
 
-| Restrição | Quando | Vira |
-| --------- | ------ | ---- |
-| `tags_user_id_lower_name_key` (23505) | criar/renomear tag com nome repetido | `ValidationError({ path: 'name', message: 'Já existe uma tag com esse nome.' })` |
-| `invoice_payments_card_id_invoice_month_key` (23505) | pagar a mesma fatura duas vezes (só por insert direto; `pay_invoice` já devolve `P0C01`) | `ConflictError('Esta fatura já foi paga.')` |
-| `goals_user_id_priority_key` (23505) | prioridade repetida entre metas não arquivadas | `ValidationError({ path: 'priority', message: 'Já existe uma meta com essa prioridade.' })` |
-| `transactions_card_fk`, `invoice_payments_card_fk` (23503) | `delete` de cartão com lançamentos/pagamentos | `ConflictError('Este cartão tem lançamentos e não pode ser removido.')` |
-| `tags_category_fk`, `transactions_category_fk`, `debts_category_fk` (23503) | `insert`/`update` apontando para categoria inexistente | `ValidationError({ path: 'categoryId', message: 'Categoria não encontrada.' })` |
-| `transactions_account_fk`, `transfers_*_account_fk`, `balance_adjustments_account_fk` (23503) | conta inexistente | `ValidationError({ path: 'accountId', message: 'Conta não encontrada.' })` |
-| `transactions_card_fk` (23503, em insert) | cartão inexistente | `ValidationError({ path: 'cardId', message: 'Cartão não encontrado.' })` |
+| Restrição                                                                                     | Quando                                                                                   | Vira                                                                                        |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `tags_user_id_lower_name_key` (23505)                                                         | criar/renomear tag com nome repetido                                                     | `ValidationError({ path: 'name', message: 'Já existe uma tag com esse nome.' })`            |
+| `invoice_payments_card_id_invoice_month_key` (23505)                                          | pagar a mesma fatura duas vezes (só por insert direto; `pay_invoice` já devolve `P0C01`) | `ConflictError('Esta fatura já foi paga.')`                                                 |
+| `goals_user_id_priority_key` (23505)                                                          | prioridade repetida entre metas não arquivadas                                           | `ValidationError({ path: 'priority', message: 'Já existe uma meta com essa prioridade.' })` |
+| `transactions_card_fk`, `invoice_payments_card_fk` (23503)                                    | `delete` de cartão com lançamentos/pagamentos                                            | `ConflictError('Este cartão tem lançamentos e não pode ser removido.')`                     |
+| `tags_category_fk`, `transactions_category_fk`, `debts_category_fk` (23503)                   | `insert`/`update` apontando para categoria inexistente                                   | `ValidationError({ path: 'categoryId', message: 'Categoria não encontrada.' })`             |
+| `transactions_account_fk`, `transfers_*_account_fk`, `balance_adjustments_account_fk` (23503) | conta inexistente                                                                        | `ValidationError({ path: 'accountId', message: 'Conta não encontrada.' })`                  |
+| `transactions_card_fk` (23503, em insert)                                                     | cartão inexistente                                                                       | `ValidationError({ path: 'cardId', message: 'Cartão não encontrado.' })`                    |
 
 Regras que também valem para quem grava direto pelo REST (triggers, mensagens iguais às do mock):
 

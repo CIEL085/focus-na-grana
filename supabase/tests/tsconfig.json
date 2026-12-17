@@ -11,7 +11,9 @@
     "noEmit": true,
     "skipLibCheck": true,
     "strict": true,
+    "paths": { "@/*": ["../../src/*"] },
     "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },

@@ -122,6 +122,7 @@ grant usage on schema public, extensions to anon, authenticated, service_role;
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant execute on function auth.jwt(), auth.uid(), auth.role() to anon, authenticated, service_role;
 grant execute on function storage.foldername(text), storage.filename(text) to anon, authenticated, service_role;
+grant all on all tables in schema auth to service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to authenticated, service_role;
 
@@ -143,7 +144,9 @@ export async function createTestDb(options: CreateTestDbOptions = {}): Promise<P
   await db.waitReady;
   await db.exec(SHIM);
   const dir = join(SUPABASE_DIR, 'migrations');
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()) {
     try {
       await db.exec(readFileSync(join(dir, file), 'utf8'));
     } catch (error) {
@@ -176,7 +179,12 @@ export async function createUser(db: PGlite, options: CreateUserOptions = {}): P
   return id;
 }
 
-async function withRole<T>(db: PGlite, role: string, claims: object | null, fn: (db: PGlite) => Promise<T>): Promise<T> {
+async function withRole<T>(
+  db: PGlite,
+  role: string,
+  claims: object | null,
+  fn: (db: PGlite) => Promise<T>,
+): Promise<T> {
   await db.query("select set_config('request.jwt.claims', $1, false)", [claims === null ? '' : JSON.stringify(claims)]);
   await db.exec(`set role ${role}`);
   try {

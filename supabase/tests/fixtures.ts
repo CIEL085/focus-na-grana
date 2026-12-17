@@ -38,7 +38,15 @@ export async function createPerson(db: PGlite, displayName?: string): Promise<Pe
     const expense = await one<{ id: string }>(q, `select id from public.categories where name = 'Alimentação'`);
     const income = await one<{ id: string }>(q, `select id from public.categories where name = 'Salário'`);
     const tag = await one<{ id: string }>(q, `select id from public.tags where name = 'mercado'`);
-    return { id, account: account.id, account2: account2.id, card: card.id, expense: expense.id, income: income.id, tag: tag.id };
+    return {
+      id,
+      account: account.id,
+      account2: account2.id,
+      card: card.id,
+      expense: expense.id,
+      income: income.id,
+      tag: tag.id,
+    };
   });
 }
 
