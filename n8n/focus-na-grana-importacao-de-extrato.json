@@ -1,0 +1,207 @@
+{
+  "name": "Focus na Grana — Importação de extrato",
+  "nodes": [
+    {
+      "id": "922c986b-f6a9-4a36-a026-b8e02564fc17",
+      "name": "Como funciona",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "content": "## Importação de extrato (CSV/OFX)\n\nA cada minuto, reserva os envios com status `pending` (atômico: duas execuções nunca pegam o mesmo), baixa o arquivo do Storage, normaliza e grava em `import_rows` (status `ready`) ou marca `error` com uma mensagem em português.\n\nO N8N **nunca grava em `transactions`**: a pessoa revisa no app e só então o app cria os lançamentos.\n\n**Antes de ativar:** crie a credencial Supabase e escolha-a nos nós marcados; edite a URL em \"Configuração\".",
+        "width": 560,
+        "height": 240
+      }
+    },
+    {
+      "id": "cb11e615-5f9c-42dd-a86f-a9ebd758743b",
+      "name": "Agendamento",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 340],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "* * * * *" }] } }
+    },
+    {
+      "id": "9d7197b7-40c0-4d92-a54d-f5e8b48f63b9",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [250, 340],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "790ef33d-167b-44ef-a08c-8a329f8f8d41",
+              "name": "supabaseUrl",
+              "value": "SUPABASE_URL_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dd1bf339-8100-4464-abed-5737992e4fb7",
+      "name": "Reservar importações",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_claim_import_jobs",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_limit: 5 }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "65e86eae-491f-4031-a211-9c631bdd426a",
+      "name": "Tem envio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [750, 340],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "2a4a71cc-ddbd-40fb-adad-c2553908dd62",
+              "leftValue": "={{ $json.id }}",
+              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "61c163c7-e263-4f74-ac98-5fdbdd840e6f",
+      "name": "Baixar arquivo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 340],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/storage/v1/object/extratos/{{ encodeURI($json.storage_path) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {
+          "timeout": 60000,
+          "response": { "response": { "responseFormat": "file", "outputPropertyName": "data" } }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "29ba7aa8-8551-4a0f-a0db-cbe77a00a154",
+      "name": "Ler extrato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 340],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ===== cópia de n8n/lib/statement.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Leitura de extrato (CSV e OFX) -> linhas normalizadas { date, description, amount, externalId }.\n// `amount` em CENTAVOS, com sinal (negativo = saída). Funções puras: sem import, sem I/O.\n//\n// ATENÇÃO: o nó \"Ler extrato\" do workflow de importação carrega uma CÓPIA deste arquivo (sem os `export`),\n// montada por `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst MAX_ROWS = 5000;\n\nclass StatementError extends Error {\n  constructor(message) {\n    super(message);\n    this.name = 'StatementError';\n  }\n}\n\n/** Bytes -> texto. UTF-8; se o arquivo não for UTF-8 válido (bancos antigos usam Windows-1252), lê como latin1. */\nfunction decodeText(buffer) {\n  let text = buffer.toString('utf8');\n  if (text.includes('�')) text = buffer.toString('latin1');\n  return text.replace(/^﻿/, '');\n}\n\nconst clean = (s) =>\n  String(s ?? '')\n    .replace(/\\s+/g, ' ')\n    .trim();\nconst norm = (s) =>\n  clean(s)\n    .normalize('NFD')\n    .replace(/[̀-ͯ]/g, '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, ' ')\n    .trim();\n\n/** Data em vários formatos (dd/mm/aaaa, dd-mm-aaaa, dd.mm.aaaa, dd/mm/aa, aaaa-mm-dd, aaaa/mm/dd) -> 'AAAA-MM-DD' ou null. */\nfunction parseDate(raw) {\n  const s = clean(raw);\n  let y, m, d;\n  let match = s.match(/^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})(?:\\D.*)?$/);\n  if (match) [, y, m, d] = match;\n  else if ((match = s.match(/^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4}|\\d{2})(?:\\D.*)?$/))) {\n    [, d, m, y] = match;\n    if (y.length === 2) y = `20${y}`;\n  } else return null;\n  const year = Number(y);\n  const month = Number(m);\n  const day = Number(d);\n  const real = new Date(Date.UTC(year, month - 1, day));\n  if (real.getUTCFullYear() !== year || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== day) return null;\n  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;\n}\n\n/**\n * Valor em texto -> centavos inteiros com sinal, ou null se não for um valor.\n * Aceita: 1.234,56 | -1.234,56 | R$ 1.234,56 | 1234,56 | 12.34 | (1.234,56) | 1.234,56- | 1.234,56 D | 1.234,56 C | 1,234.56\n * Sem float: separa parte inteira e decimal no texto.\n */\nfunction parseAmountCents(raw) {\n  let s = clean(raw);\n  if (!s) return null;\n  let negative = false;\n  if (/^\\(.*\\)$/.test(s)) {\n    negative = true;\n    s = s.slice(1, -1);\n  }\n  s = s.replace(/R\\$|\\s/g, '').replace(/−/g, '-');\n  const suffix = s.match(/[DCdc]$/);\n  if (suffix) {\n    if (suffix[0].toUpperCase() === 'D') negative = true;\n    s = s.slice(0, -1);\n  }\n  if (s.endsWith('-')) {\n    negative = true;\n    s = s.slice(0, -1);\n  }\n  if (s.startsWith('-')) {\n    negative = true;\n    s = s.slice(1);\n  } else if (s.startsWith('+')) s = s.slice(1);\n  if (!/^[0-9][0-9.,]*$/.test(s)) return null;\n\n  const lastDot = s.lastIndexOf('.');\n  const lastComma = s.lastIndexOf(',');\n  let decimalAt = -1;\n  if (lastDot >= 0 && lastComma >= 0) decimalAt = Math.max(lastDot, lastComma);\n  else if (lastComma >= 0) decimalAt = s.indexOf(',') === lastComma ? lastComma : -1;\n  else if (lastDot >= 0 && s.indexOf('.') === lastDot) {\n    // \"1.234\" é milhar no padrão brasileiro; \"12.34\" e \"0.123\" são decimais.\n    decimalAt = /^[1-9]\\d{0,2}\\.\\d{3}$/.test(s) ? -1 : lastDot;\n  }\n  const intPart = (decimalAt >= 0 ? s.slice(0, decimalAt) : s).replace(/[.,]/g, '');\n  const frac = decimalAt >= 0 ? s.slice(decimalAt + 1) : '';\n  if (!/^\\d*$/.test(frac) || (intPart === '' && frac === '')) return null;\n  let cents = Number(intPart || '0') * 100 + Number(frac.padEnd(2, '0').slice(0, 2));\n  if (frac.length > 2 && frac[2] >= '5') cents += 1;\n  if (!Number.isSafeInteger(cents)) return null;\n  return negative ? -cents : cents;\n}\n\n// ------------------------------------------------------------------------------------------------ CSV\n\nfunction countOutsideQuotes(line, ch) {\n  let quoted = false;\n  let n = 0;\n  for (const c of line) {\n    if (c === '\"') quoted = !quoted;\n    else if (c === ch && !quoted) n += 1;\n  }\n  return n;\n}\n\n/** Escolhe o separador pelo que se repete igual nas primeiras linhas: ';' (padrão BR), ',' ou tab. */\nfunction detectDelimiter(text) {\n  const lines = text\n    .split(/\\r?\\n/)\n    .filter((l) => l.trim() !== '')\n    .slice(0, 25);\n  let best = ';';\n  let bestScore = -1;\n  for (const candidate of [';', ',', '\\t']) {\n    const counts = lines.map((l) => countOutsideQuotes(l, candidate)).filter((n) => n > 0);\n    const freq = new Map();\n    for (const n of counts) freq.set(n, (freq.get(n) ?? 0) + 1);\n    const score = Math.max(0, ...freq.values());\n    if (score > bestScore) {\n      best = candidate;\n      bestScore = score;\n    }\n  }\n  return best;\n}\n\n/** Texto CSV -> matriz de células (aspas, \"\" escapado e quebra de linha dentro de aspas). */\nfunction splitCsv(text, delimiter) {\n  const rows = [];\n  let row = [];\n  let field = '';\n  let quoted = false;\n  for (let i = 0; i < text.length; i += 1) {\n    const ch = text[i];\n    if (quoted) {\n      if (ch !== '\"') field += ch;\n      else if (text[i + 1] === '\"') {\n        field += '\"';\n        i += 1;\n      } else quoted = false;\n    } else if (ch === '\"' && field === '') quoted = true;\n    else if (ch === delimiter) {\n      row.push(field);\n      field = '';\n    } else if (ch === '\\n' || ch === '\\r') {\n      if (ch === '\\r' && text[i + 1] === '\\n') i += 1;\n      row.push(field);\n      rows.push(row);\n      row = [];\n      field = '';\n    } else field += ch;\n  }\n  if (field !== '' || row.length > 0) {\n    row.push(field);\n    rows.push(row);\n  }\n  return rows.filter((r) => r.some((c) => c.trim() !== ''));\n}\n\nfunction classifyHeader(cell) {\n  const h = norm(cell);\n  if (!h) return null;\n  if (/^(identificador|id|fitid|id da transacao|codigo da transacao)$/.test(h)) return 'id';\n  if (/^(data|date)\\b/.test(h) && !/vencimento|saldo/.test(h)) return 'date';\n  if (/^(tipo|natureza|d c|dc|operacao)\\b/.test(h)) return 'type';\n  if (/deb|saida/.test(h)) return 'debit';\n  if (/cred|entrada/.test(h)) return 'credit';\n  if (/^(valor|amount|quantia)\\b/.test(h)) return 'amount';\n  if (/^(descricao|historico|lancamento|description|detalhes|estabelecimento|memo|titulo|title|beneficiario)\\b/.test(h))\n    return 'description';\n  return null;\n}\n\nfunction findHeader(rows) {\n  for (let i = 0; i < Math.min(rows.length, 40); i += 1) {\n    const kinds = rows[i].map(classifyHeader);\n    if (\n      kinds.includes('date') &&\n      (kinds.includes('amount') ||\n        (kinds.includes('debit') && kinds.includes('credit')) ||\n        kinds.includes('debit') ||\n        kinds.includes('credit'))\n    )\n      return { index: i, kinds };\n  }\n  return null;\n}\n\nconst SKIP_DESCRIPTION = /^(saldo|total)\\b/i;\n\n/** CSV de banco brasileiro -> { rows, skipped }. Lança StatementError com mensagem amigável. */\nfunction parseStatementCsv(text) {\n  const body = text.replace(/^﻿/, '');\n  const rows = splitCsv(body, detectDelimiter(body));\n  const header = findHeader(rows);\n  if (!header) {\n    throw new StatementError(\n      'Não encontrei as colunas de data e valor. Confira se é o extrato em CSV do banco, com a linha de títulos.',\n    );\n  }\n  const col = (kind) => header.kinds.flatMap((k, i) => (k === kind ? [i] : []));\n  const [dateCol] = col('date');\n  const [amountCol] = col('amount');\n  const [debitCol] = col('debit');\n  const [creditCol] = col('credit');\n  const [typeCol] = col('type');\n  const [idCol] = col('id');\n  const descCols = col('description');\n\n  const out = [];\n  let skipped = 0;\n  for (const cells of rows.slice(header.index + 1)) {\n    const date = parseDate(cells[dateCol] ?? '');\n    let amount = null;\n    if (amountCol !== undefined) amount = parseAmountCents(cells[amountCol] ?? '');\n    if (amount === null && (debitCol !== undefined || creditCol !== undefined)) {\n      const debit = debitCol === undefined ? null : parseAmountCents(cells[debitCol] ?? '');\n      const credit = creditCol === undefined ? null : parseAmountCents(cells[creditCol] ?? '');\n      if (debit) amount = -Math.abs(debit);\n      else if (credit) amount = Math.abs(credit);\n    } else if (amount !== null && typeCol !== undefined) {\n      const t = norm(cells[typeCol] ?? '');\n      if (/^(d|deb|debito|saida|despesa)/.test(t)) amount = -Math.abs(amount);\n      else if (/^(c|cred|credito|entrada|receita)/.test(t)) amount = Math.abs(amount);\n    }\n    const parts = [];\n    for (const i of descCols) {\n      const piece = clean(cells[i]);\n      if (piece && !parts.includes(piece)) parts.push(piece);\n    }\n    const description = parts.join(' - ').slice(0, 200);\n    if (date === null || amount === null || amount === 0 || SKIP_DESCRIPTION.test(description)) {\n      skipped += 1;\n      continue;\n    }\n    const externalId = idCol === undefined ? undefined : clean(cells[idCol]).slice(0, 100) || undefined;\n    out.push({ date, description: description || 'Sem descrição', amount, externalId });\n  }\n  if (out.length === 0)\n    throw new StatementError('Não achei nenhum lançamento nesse arquivo. Ele está vazio ou no formato errado?');\n  if (out.length > MAX_ROWS)\n    throw new StatementError(`O arquivo tem mais de ${MAX_ROWS} lançamentos. Envie um período menor.`);\n  return { rows: out, skipped };\n}\n\n// ------------------------------------------------------------------------------------------------ OFX\n\nconst decodeEntities = (s) =>\n  s\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&apos;/g, \"'\")\n    .replace(/&amp;/g, '&');\n\n/** OFX 1.x (SGML, tags sem fechamento) e 2.x (XML) -> { rows, skipped }. Lança StatementError. */\nfunction parseOfx(text) {\n  const blocks = text.split(/<STMTTRN>/i).slice(1);\n  if (blocks.length === 0) throw new StatementError('Não encontrei lançamentos neste arquivo OFX.');\n  const out = [];\n  let skipped = 0;\n  for (const block of blocks) {\n    const end = block.search(/<\\/STMTTRN>|<\\/BANKTRANLIST>|<\\/CCSTMTRS>|<\\/STMTRS>/i);\n    const fields = {};\n    for (const m of (end >= 0 ? block.slice(0, end) : block).matchAll(/<([A-Za-z0-9.]+)>([^<\\r\\n]*)/g)) {\n      fields[m[1].toUpperCase()] ??= decodeEntities(m[2].trim());\n    }\n    const date = parseDate((fields.DTPOSTED ?? '').slice(0, 8).replace(/^(\\d{4})(\\d{2})(\\d{2})$/, '$1-$2-$3'));\n    const amount = parseAmountCents(fields.TRNAMT ?? '');\n    if (date === null || amount === null || amount === 0) {\n      skipped += 1;\n      continue;\n    }\n    const description = clean(fields.MEMO || fields.NAME || fields.TRNTYPE || '').slice(0, 200) || 'Sem descrição';\n    out.push({ date, description, amount, externalId: clean(fields.FITID).slice(0, 100) || undefined });\n  }\n  if (out.length === 0) throw new StatementError('Não achei nenhum lançamento válido neste arquivo OFX.');\n  if (out.length > MAX_ROWS)\n    throw new StatementError(`O arquivo tem mais de ${MAX_ROWS} lançamentos. Envie um período menor.`);\n  return { rows: out, skipped };\n}\n\n/** Escolhe o leitor pelo CONTEÚDO (um OFX enviado como .txt ou .csv ainda funciona); `kind` só desempata. */\nfunction parseStatement(kind, text) {\n  return /<STMTTRN>/i.test(text) || kind === 'ofx' ? parseOfx(text) : parseStatementCsv(text);\n}\n\n// ===== lógica deste nó =====\nconst job = $('Reservar importações').item.json;\ntry {\n  const buffer = await this.helpers.getBinaryDataBuffer($itemIndex, 'data');\n  const { rows } = parseStatement(job.kind, decodeText(buffer));\n  return {\n    json: {\n      job_id: job.id,\n      ok: true,\n      rows: rows.map((r) => ({ date: r.date, description: r.description, amount: r.amount, external_id: r.externalId ?? null })),\n    },\n  };\n} catch (error) {\n  const message =\n    error instanceof StatementError\n      ? error.message\n      : 'Não consegui ler este arquivo. Confira se é um extrato em CSV ou OFX do banco.';\n  return { json: { job_id: job.id, ok: false, message } };\n}\n"
+      }
+    },
+    {
+      "id": "159f1277-dff3-4ffa-a320-7e0e325b7038",
+      "name": "Leu o extrato?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1500, 340],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "78b2db63-d876-40c2-a4f2-e604b5836212",
+              "leftValue": "={{ $json.ok }}",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "090f2f12-1800-4095-ad49-8fc0da479ebb",
+      "name": "Gravar linhas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1750, 280],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_save_import_rows",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_job_id: $json.job_id, p_rows: $json.rows }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "f24ed80a-b001-4d22-a77c-c1b37ff54fd3",
+      "name": "Marcar erro de leitura",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1750, 480],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_fail_import_job",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_job_id: $json.job_id, p_message: $json.message }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "db37e1ec-4636-4e91-a447-7820737ff857",
+      "name": "Marcar erro ao gravar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 360],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_fail_import_job",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_job_id: $('Ler extrato').item.json.job_id, p_message: 'Não consegui salvar as linhas do extrato. Tente enviar o arquivo de novo.' }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    }
+  ],
+  "connections": {
+    "Agendamento": { "main": [[{ "node": "Configuração", "type": "main", "index": 0 }]] },
+    "Configuração": { "main": [[{ "node": "Reservar importações", "type": "main", "index": 0 }]] },
+    "Reservar importações": { "main": [[{ "node": "Tem envio?", "type": "main", "index": 0 }]] },
+    "Tem envio?": { "main": [[{ "node": "Baixar arquivo", "type": "main", "index": 0 }]] },
+    "Baixar arquivo": { "main": [[{ "node": "Ler extrato", "type": "main", "index": 0 }]] },
+    "Ler extrato": { "main": [[{ "node": "Leu o extrato?", "type": "main", "index": 0 }]] },
+    "Leu o extrato?": {
+      "main": [
+        [{ "node": "Gravar linhas", "type": "main", "index": 0 }],
+        [{ "node": "Marcar erro de leitura", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gravar linhas": { "main": [[], [{ "node": "Marcar erro ao gravar", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "America/Sao_Paulo", "saveDataSuccessExecution": "none" },
+  "active": false
+}

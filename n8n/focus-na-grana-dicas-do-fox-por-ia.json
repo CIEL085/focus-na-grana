@@ -1,0 +1,172 @@
+{
+  "name": "Focus na Grana — Dicas do Fox por IA",
+  "nodes": [
+    {
+      "id": "97a5e2a7-45fe-4e35-a1c5-c14c8e110f9a",
+      "name": "Como funciona",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "content": "## Dicas do Fox por IA\n\nToda segunda-feira, para quem ligou a automação, manda **só totais por categoria** dos últimos 30 dias (nunca descrição de lançamento) ao modelo `claude-haiku-5-5` e grava de 3 a 5 dicas em `fox_messages`.\n\nA resposta é validada (JSON, tamanho, sem link e sem conselho de investimento). Uma leva por semana por pessoa: rodar de novo não duplica nem gasta a IA à toa.\n\n**Antes de ativar:** crie as credenciais Supabase e Anthropic e escolha-as nos nós marcados; edite a URL em \"Configuração\".",
+        "width": 560,
+        "height": 260
+      }
+    },
+    {
+      "id": "ba93949c-8bca-4b93-a5a3-0d39bb56c0df",
+      "name": "Agendamento",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 340],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 9 * * 1" }] } }
+    },
+    {
+      "id": "ae59b1e8-5c76-474f-af4d-a5ab075fa7e1",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [250, 340],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "92dbc903-17e0-4a91-ad0a-8e7eff11bdec",
+              "name": "supabaseUrl",
+              "value": "SUPABASE_URL_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8da79698-35e2-4ae6-a9e2-8a99c23ec195",
+      "name": "Quem recebe automações",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_notification_targets",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "40a5bd3c-66a2-4edb-a8a5-05e3156be0c2",
+      "name": "Quem ligou as dicas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/schedule.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Datas e horários por fuso (alertas de vencimento e dicas semanais). Funções puras.\n//\n// ATENÇÃO: os nós Code dos workflows carregam uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst DEFAULT_TIMEZONE = 'America/Sao_Paulo';\n\n/** Data (AAAA-MM-DD) e hora (0-23) locais de `now` no fuso `timeZone`. Fuso inválido cai no de São Paulo. */\nfunction localParts(now, timeZone) {\n  const format = (tz) =>\n    new Intl.DateTimeFormat('en-CA', {\n      timeZone: tz,\n      year: 'numeric',\n      month: '2-digit',\n      day: '2-digit',\n      hour: '2-digit',\n      hourCycle: 'h23',\n    }).formatToParts(now);\n  let parts;\n  try {\n    parts = format(timeZone || DEFAULT_TIMEZONE);\n  } catch {\n    parts = format(DEFAULT_TIMEZONE);\n  }\n  const get = (type) => parts.find((p) => p.type === type)?.value ?? '';\n  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) };\n}\n\n/**\n * Está na hora de mandar o alerta desta pessoa? Vale da hora configurada até `graceHours` depois (no mesmo dia),\n * assim uma rodada perdida (N8N fora do ar, envio que falhou) é recuperada na hora seguinte. O envio em si é\n * deduplicado por dia no banco, então nunca sai duas vezes.\n */\nfunction isAlertWindow(now, timeZone, alertHour, graceHours = 3) {\n  const { hour } = localParts(now, timeZone);\n  return hour >= alertHour && hour <= Math.min(23, alertHour + graceHours);\n}\n\n/** Soma `days` a uma data ISO (aritmética em UTC, sem surpresa de horário de verão). */\nfunction addDays(isoDate, days) {\n  const [y, m, d] = isoDate.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);\n}\n\n/** Semana ISO 8601 de uma data: '2026-W51'. */\nfunction isoWeekKey(isoDate) {\n  const [y, m, d] = isoDate.split('-').map(Number);\n  const date = new Date(Date.UTC(y, m - 1, d));\n  const dayNumber = date.getUTCDay() || 7; // segunda = 1 ... domingo = 7\n  date.setUTCDate(date.getUTCDate() + 4 - dayNumber); // quinta-feira da mesma semana\n  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);\n  const week = Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);\n  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\n\n// ===== lógica deste nó =====\nconst now = new Date();\nconst out = [];\nfor (const item of $input.all()) {\n  const t = item.json;\n  if (!t.ai_tips_enabled) continue;\n  const today = localParts(now, t.timezone).date;\n  out.push({ json: { user_id: t.user_id, from: addDays(today, -29), to: today, week: isoWeekKey(today) } });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "9885fdb2-1689-4930-a44e-3c53b06fe510",
+      "name": "Totais por categoria",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_category_totals",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_user_id: $json.user_id, p_from: $json.from, p_to: $json.to, p_week: $json.week }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "e9b956ca-e42b-48ca-aeb7-1f3dedf04372",
+      "name": "Montar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/messages.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Textos dos alertas e pedido/validação das dicas por IA. Funções puras.\n//\n// ATENÇÃO: os nós Code dos workflows carregam uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst MASCOT_STATES = ['idle', 'happy', 'proud', 'thinking', 'pointing', 'worried', 'alert', 'counting', 'investing'];\n\nconst TIPS_MODEL = 'claude-haiku-5-5';\n\nconst brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });\nconst formatBrl = (cents) => brl.format(cents / 100);\nconst formatDay = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;\n\nfunction whenLabel(daysLeft) {\n  if (daysLeft < -1) return `atrasou há ${-daysLeft} dias`;\n  if (daysLeft === -1) return 'atrasou ontem';\n  if (daysLeft === 0) return 'vence hoje';\n  if (daysLeft === 1) return 'vence amanhã';\n  return `vence em ${daysLeft} dias`;\n}\n\n/**\n * Resumo diário de vencimentos. `digest` = resposta de `n8n_due_digest`\n * ({ count, total, items: [{ label, due_date, amount, days_left }] }). Texto puro (serve para e-mail e Telegram).\n */\nfunction buildDueMessage(digest) {\n  const lines = digest.items.map(\n    (i) => `- ${i.label}: ${whenLabel(i.days_left)} (${formatDay(i.due_date)}), ${formatBrl(i.amount)}`,\n  );\n  const late = digest.items.filter((i) => i.days_left < 0).length;\n  const title = digest.count === 1 ? 'Fox: 1 conta pedindo atenção' : `Fox: ${digest.count} contas pedindo atenção`;\n  const intro = late > 0 ? 'Tem conta atrasada por aqui. Vamos resolver?' : 'Dá uma olhada no que vem por aí:';\n  return {\n    title,\n    body: `${intro}\\n\\n${lines.join('\\n')}\\n\\nTotal: ${formatBrl(digest.total)}\\n\\nFocus na Grana`,\n  };\n}\n\nconst TIPS_SYSTEM = `Você é o Fox, o mascote do app de finanças pessoais Focus na Grana. Fale em português do Brasil, com tom simpático, direto e sem sermão.\nReceberá os totais dos últimos 30 dias por categoria (valores em reais). Escreva de 3 a 5 dicas curtas e práticas sobre os hábitos de gasto, citando as categorias e os números.\nRegras: não dê conselho de investimento (não recomende comprar, vender ou aplicar em nenhum ativo, fundo, cripto ou ação); não invente dados que não estão nos totais; não peça informações pessoais; não use links.\nResponda SOMENTE com JSON, sem texto fora dele, neste formato:\n{\"tips\":[{\"title\":\"até 60 caracteres\",\"body\":\"até 280 caracteres\",\"mood\":\"um de: ${MASCOT_STATES.join(', ')}\"}]}`;\n\n/**\n * Corpo da chamada à API da Anthropic. Manda SÓ totais por categoria (nunca descrição de lançamento).\n * `totals` = resposta de `n8n_category_totals`.\n */\nfunction buildTipsRequest(totals, model = TIPS_MODEL) {\n  const reais = (cents) => Math.round(cents) / 100;\n  const expense = totals.expense_total || 0;\n  const data = {\n    periodo: { de: totals.from, ate: totals.to },\n    receitas_total_reais: reais(totals.income_total || 0),\n    despesas_total_reais: reais(expense),\n    categorias: totals.categories.slice(0, 12).map((c) => ({\n      nome: c.name,\n      tipo: c.kind === 'expense' ? 'despesa' : c.kind === 'income' ? 'receita' : 'investimento',\n      total_reais: reais(c.total),\n      ...(c.kind === 'expense' && expense > 0\n        ? { percentual_das_despesas: Math.round((c.total / expense) * 100) }\n        : {}),\n    })),\n  };\n  return {\n    model,\n    max_tokens: 700,\n    system: TIPS_SYSTEM,\n    messages: [{ role: 'user', content: JSON.stringify(data) }],\n  };\n}\n\n// Verbo de compra/venda perto de um ativo: dica com cara de recomendação de investimento é descartada.\nconst ADVICE =\n  /\\b(compr\\w+|vend\\w+|aplic\\w+|invist\\w+|resgat\\w+)\\b[^.]{0,60}\\b(a[cç][aã]o|a[cç][oõ]es|cripto\\w*|bitcoin|fiis?|fundos?|cdb|tesouro|bolsa)\\b/i;\n\n/**\n * Valida a resposta do modelo (`content[0].text` da API). Devolve { ok: true, tips: [{ title, body, mood }] }\n * com 3 a 5 dicas válidas, ou { ok: false, error }. Dica com link, tag ou cara de conselho de investimento é descartada.\n */\nfunction validateTips(text) {\n  const start = String(text ?? '').indexOf('{');\n  const end = String(text ?? '').lastIndexOf('}');\n  let parsed;\n  try {\n    parsed = JSON.parse(String(text).slice(start, end + 1));\n  } catch {\n    return { ok: false, error: 'A IA não devolveu um JSON válido.' };\n  }\n  if (!parsed || !Array.isArray(parsed.tips)) return { ok: false, error: 'O JSON não tem a lista \"tips\".' };\n  const tips = [];\n  for (const raw of parsed.tips) {\n    const title = typeof raw?.title === 'string' ? raw.title.trim() : '';\n    const body = typeof raw?.body === 'string' ? raw.body.trim() : '';\n    if (!title || !body || title.length > 80 || body.length > 400) continue;\n    if (/https?:|www\\.|[<>]/i.test(`${title} ${body}`) || ADVICE.test(`${title} ${body}`)) continue;\n    tips.push({ title, body, mood: MASCOT_STATES.includes(raw.mood) ? raw.mood : null });\n  }\n  if (tips.length < 3) return { ok: false, error: 'Menos de 3 dicas válidas.' };\n  return { ok: true, tips: tips.slice(0, 5) };\n}\n\n// ===== lógica deste nó =====\nconst weeks = new Map($('Quem ligou as dicas').all().map((i) => [i.json.user_id, i.json.week]));\nconst out = [];\nfor (const item of $input.all()) {\n  const totals = item.json;\n  if (totals.has_tips_for_week || !totals.expense_total || totals.categories.length === 0) continue;\n  out.push({ json: { user_id: totals.user_id, week: weeks.get(totals.user_id), request: buildTipsRequest(totals) } });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "a5b3dea5-396c-463d-a9ef-eb442d367e42",
+      "name": "Pedir dicas à IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "anthropic-version", "value": "2023-06-01" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": { "timeout": 60000 }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": { "anthropicApi": { "id": null, "name": "Anthropic (Focus na Grana)" } }
+    },
+    {
+      "id": "b6922e31-122d-40b4-ac21-b3a7d540289c",
+      "name": "Validar dicas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1750, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/messages.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Textos dos alertas e pedido/validação das dicas por IA. Funções puras.\n//\n// ATENÇÃO: os nós Code dos workflows carregam uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst MASCOT_STATES = ['idle', 'happy', 'proud', 'thinking', 'pointing', 'worried', 'alert', 'counting', 'investing'];\n\nconst TIPS_MODEL = 'claude-haiku-5-5';\n\nconst brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });\nconst formatBrl = (cents) => brl.format(cents / 100);\nconst formatDay = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;\n\nfunction whenLabel(daysLeft) {\n  if (daysLeft < -1) return `atrasou há ${-daysLeft} dias`;\n  if (daysLeft === -1) return 'atrasou ontem';\n  if (daysLeft === 0) return 'vence hoje';\n  if (daysLeft === 1) return 'vence amanhã';\n  return `vence em ${daysLeft} dias`;\n}\n\n/**\n * Resumo diário de vencimentos. `digest` = resposta de `n8n_due_digest`\n * ({ count, total, items: [{ label, due_date, amount, days_left }] }). Texto puro (serve para e-mail e Telegram).\n */\nfunction buildDueMessage(digest) {\n  const lines = digest.items.map(\n    (i) => `- ${i.label}: ${whenLabel(i.days_left)} (${formatDay(i.due_date)}), ${formatBrl(i.amount)}`,\n  );\n  const late = digest.items.filter((i) => i.days_left < 0).length;\n  const title = digest.count === 1 ? 'Fox: 1 conta pedindo atenção' : `Fox: ${digest.count} contas pedindo atenção`;\n  const intro = late > 0 ? 'Tem conta atrasada por aqui. Vamos resolver?' : 'Dá uma olhada no que vem por aí:';\n  return {\n    title,\n    body: `${intro}\\n\\n${lines.join('\\n')}\\n\\nTotal: ${formatBrl(digest.total)}\\n\\nFocus na Grana`,\n  };\n}\n\nconst TIPS_SYSTEM = `Você é o Fox, o mascote do app de finanças pessoais Focus na Grana. Fale em português do Brasil, com tom simpático, direto e sem sermão.\nReceberá os totais dos últimos 30 dias por categoria (valores em reais). Escreva de 3 a 5 dicas curtas e práticas sobre os hábitos de gasto, citando as categorias e os números.\nRegras: não dê conselho de investimento (não recomende comprar, vender ou aplicar em nenhum ativo, fundo, cripto ou ação); não invente dados que não estão nos totais; não peça informações pessoais; não use links.\nResponda SOMENTE com JSON, sem texto fora dele, neste formato:\n{\"tips\":[{\"title\":\"até 60 caracteres\",\"body\":\"até 280 caracteres\",\"mood\":\"um de: ${MASCOT_STATES.join(', ')}\"}]}`;\n\n/**\n * Corpo da chamada à API da Anthropic. Manda SÓ totais por categoria (nunca descrição de lançamento).\n * `totals` = resposta de `n8n_category_totals`.\n */\nfunction buildTipsRequest(totals, model = TIPS_MODEL) {\n  const reais = (cents) => Math.round(cents) / 100;\n  const expense = totals.expense_total || 0;\n  const data = {\n    periodo: { de: totals.from, ate: totals.to },\n    receitas_total_reais: reais(totals.income_total || 0),\n    despesas_total_reais: reais(expense),\n    categorias: totals.categories.slice(0, 12).map((c) => ({\n      nome: c.name,\n      tipo: c.kind === 'expense' ? 'despesa' : c.kind === 'income' ? 'receita' : 'investimento',\n      total_reais: reais(c.total),\n      ...(c.kind === 'expense' && expense > 0\n        ? { percentual_das_despesas: Math.round((c.total / expense) * 100) }\n        : {}),\n    })),\n  };\n  return {\n    model,\n    max_tokens: 700,\n    system: TIPS_SYSTEM,\n    messages: [{ role: 'user', content: JSON.stringify(data) }],\n  };\n}\n\n// Verbo de compra/venda perto de um ativo: dica com cara de recomendação de investimento é descartada.\nconst ADVICE =\n  /\\b(compr\\w+|vend\\w+|aplic\\w+|invist\\w+|resgat\\w+)\\b[^.]{0,60}\\b(a[cç][aã]o|a[cç][oõ]es|cripto\\w*|bitcoin|fiis?|fundos?|cdb|tesouro|bolsa)\\b/i;\n\n/**\n * Valida a resposta do modelo (`content[0].text` da API). Devolve { ok: true, tips: [{ title, body, mood }] }\n * com 3 a 5 dicas válidas, ou { ok: false, error }. Dica com link, tag ou cara de conselho de investimento é descartada.\n */\nfunction validateTips(text) {\n  const start = String(text ?? '').indexOf('{');\n  const end = String(text ?? '').lastIndexOf('}');\n  let parsed;\n  try {\n    parsed = JSON.parse(String(text).slice(start, end + 1));\n  } catch {\n    return { ok: false, error: 'A IA não devolveu um JSON válido.' };\n  }\n  if (!parsed || !Array.isArray(parsed.tips)) return { ok: false, error: 'O JSON não tem a lista \"tips\".' };\n  const tips = [];\n  for (const raw of parsed.tips) {\n    const title = typeof raw?.title === 'string' ? raw.title.trim() : '';\n    const body = typeof raw?.body === 'string' ? raw.body.trim() : '';\n    if (!title || !body || title.length > 80 || body.length > 400) continue;\n    if (/https?:|www\\.|[<>]/i.test(`${title} ${body}`) || ADVICE.test(`${title} ${body}`)) continue;\n    tips.push({ title, body, mood: MASCOT_STATES.includes(raw.mood) ? raw.mood : null });\n  }\n  if (tips.length < 3) return { ok: false, error: 'Menos de 3 dicas válidas.' };\n  return { ok: true, tips: tips.slice(0, 5) };\n}\n\n// ===== lógica deste nó =====\nconst requests = $('Montar pedido').all();\nconst out = [];\n$input.all().forEach((item, index) => {\n  const request = requests[item.pairedItem?.item ?? index]?.json;\n  if (!request) return;\n  const result = validateTips(item.json.content?.[0]?.text);\n  if (!result.ok) return;\n  const rows = result.tips.map((tip, i) => ({\n    user_id: request.user_id,\n    week: request.week,\n    position: i + 1,\n    title: tip.title,\n    body: tip.body,\n    mascot_state: tip.mood,\n    model: TIPS_MODEL,\n  }));\n  out.push({ json: { rows } });\n});\nreturn out;\n"
+      }
+    },
+    {
+      "id": "7ac24ec9-cbf0-474e-aa27-73b3dbffbd99",
+      "name": "Gravar dicas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/fox_messages?on_conflict=user_id,week,position",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "Prefer", "value": "resolution=ignore-duplicates,return=minimal" }]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.rows) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    }
+  ],
+  "connections": {
+    "Agendamento": { "main": [[{ "node": "Configuração", "type": "main", "index": 0 }]] },
+    "Configuração": { "main": [[{ "node": "Quem recebe automações", "type": "main", "index": 0 }]] },
+    "Quem recebe automações": { "main": [[{ "node": "Quem ligou as dicas", "type": "main", "index": 0 }]] },
+    "Quem ligou as dicas": { "main": [[{ "node": "Totais por categoria", "type": "main", "index": 0 }]] },
+    "Totais por categoria": { "main": [[{ "node": "Montar pedido", "type": "main", "index": 0 }]] },
+    "Montar pedido": { "main": [[{ "node": "Pedir dicas à IA", "type": "main", "index": 0 }]] },
+    "Pedir dicas à IA": { "main": [[{ "node": "Validar dicas", "type": "main", "index": 0 }]] },
+    "Validar dicas": { "main": [[{ "node": "Gravar dicas", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "America/Sao_Paulo" },
+  "active": false
+}

@@ -1,0 +1,132 @@
+{
+  "name": "Focus na Grana — Rentabilidade",
+  "nodes": [
+    {
+      "id": "04d84eb6-71ac-4116-af2b-562267e803e4",
+      "name": "Como funciona",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "content": "## Rentabilidade\n\nEm dia útil, busca a taxa diária do CDI (série 12) e da Selic (série 11) na API pública do Banco Central e atualiza o valor atual dos investimentos que têm indexador, para quem ligou a automação.\n\nIdempotente: cada investimento só recebe uma taxa por data (`yield_updated_at`). Rodar duas vezes, ou no fim de semana, não rende em dobro.\n\n**Antes de ativar:** crie a credencial Supabase e escolha-a nos nós marcados; edite a URL em \"Configuração\".",
+        "width": 560,
+        "height": 240
+      }
+    },
+    {
+      "id": "116571ec-7d87-482c-ab8d-12ad0cf22932",
+      "name": "Agendamento",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 340],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 10 * * 1-5" }] } }
+    },
+    {
+      "id": "441c3868-40ea-4268-aaa2-ebe92f89db67",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [250, 340],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fc58fefc-0482-48a2-a443-fc0bad09e96c",
+              "name": "supabaseUrl",
+              "value": "SUPABASE_URL_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8a574dd5-5e1d-4acc-ab00-03227e012dff",
+      "name": "Taxa CDI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 340],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados/ultimos/1?formato=json",
+        "options": { "timeout": 30000 }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "463af001-29a9-4970-a2e3-01a3471eefaf",
+      "name": "Taxa Selic",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 340],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.11/dados/ultimos/1?formato=json",
+        "options": { "timeout": 30000 }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "d1c0971a-7597-4578-a0dc-0bf0ab821971",
+      "name": "Investimentos com indexador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_yield_investments",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "547ab14f-d9b2-4b27-a229-119f26737659",
+      "name": "Calcular rendimento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/yield.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Rentabilidade diária pelo CDI/Selic do Banco Central. Funções puras.\n//\n// ATENÇÃO: o nó \"Calcular rendimento\" do workflow carrega uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\n/**\n * Resposta da API SGS do Banco Central (`.../dados/ultimos/1?formato=json`):\n * [{ \"data\": \"15/12/2026\", \"valor\": \"0.055131\" }]. `valor` é a taxa DIÁRIA em % (séries 12 = CDI, 11 = Selic).\n * Devolve { date: 'AAAA-MM-DD', dailyPct: 0.055131 } ou lança Error.\n */\nfunction parseBcbRate(payload) {\n  const last = Array.isArray(payload) ? payload.at(-1) : undefined;\n  const dateMatch = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(String(last?.data ?? ''));\n  const dailyPct = Number(String(last?.valor ?? '').replace(',', '.'));\n  if (!dateMatch || !Number.isFinite(dailyPct) || dailyPct <= 0 || dailyPct >= 5) {\n    throw new Error('Resposta inesperada do Banco Central (data ou taxa inválida).');\n  }\n  return { date: `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`, dailyPct };\n}\n\n/**\n * Valor novo (centavos) depois de UM dia útil: atual × (1 + taxa diária do indexador × % do indexador).\n * Ex.: R$ 1.000,00 a 100% do CDI com CDI diário de 0,055131% -> R$ 1.000,55.\n */\nfunction dailyYield(currentCents, indexDailyPct, ratePct) {\n  return Math.round(currentCents * (1 + (indexDailyPct / 100) * (ratePct / 100)));\n}\n\n/**\n * Quais investimentos rendem agora. `investments` vem de `n8n_yield_investments()`; `rates` = { cdi, selic }\n * (cada um { date, dailyPct }). Pula quem já recebeu a taxa dessa data (`yield_updated_at >= date`):\n * rodar duas vezes no dia, ou no fim de semana (a última taxa continua a de sexta), não rende duas vezes.\n * Devolve o formato de `n8n_apply_yields`: [{ id, current_amount, date }].\n */\nfunction planYieldUpdates(investments, rates) {\n  const updates = [];\n  for (const inv of investments) {\n    const rate = rates[inv.yield_index];\n    if (!rate || (inv.yield_updated_at && inv.yield_updated_at >= rate.date)) continue;\n    updates.push({\n      id: inv.id,\n      current_amount: dailyYield(Number(inv.current_amount), rate.dailyPct, Number(inv.yield_rate)),\n      date: rate.date,\n    });\n  }\n  return updates;\n}\n\n// ===== lógica deste nó =====\nconst rates = {\n  cdi: parseBcbRate([$('Taxa CDI').first().json]),\n  selic: parseBcbRate([$('Taxa Selic').first().json]),\n};\nconst updates = planYieldUpdates($input.all().map((i) => i.json), rates);\nif (updates.length === 0) return [];\nreturn [{ json: { updates } }];\n"
+      }
+    },
+    {
+      "id": "2e238fbf-e925-4bcd-a941-25010fa29bbe",
+      "name": "Gravar rendimentos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_apply_yields",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_updates: $json.updates }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    }
+  ],
+  "connections": {
+    "Agendamento": { "main": [[{ "node": "Configuração", "type": "main", "index": 0 }]] },
+    "Configuração": { "main": [[{ "node": "Taxa CDI", "type": "main", "index": 0 }]] },
+    "Taxa CDI": { "main": [[{ "node": "Taxa Selic", "type": "main", "index": 0 }]] },
+    "Taxa Selic": { "main": [[{ "node": "Investimentos com indexador", "type": "main", "index": 0 }]] },
+    "Investimentos com indexador": { "main": [[{ "node": "Calcular rendimento", "type": "main", "index": 0 }]] },
+    "Calcular rendimento": { "main": [[{ "node": "Gravar rendimentos", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "America/Sao_Paulo" },
+  "active": false
+}
