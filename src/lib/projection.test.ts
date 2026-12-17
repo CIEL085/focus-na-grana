@@ -408,3 +408,85 @@ describe('upcomingBills', () => {
     expect(upcomingBills(data, '2026-12-12', 1).find((b) => b.kind === 'invoice')?.status).toBe('today');
   });
 });
+
+describe('mês financeiro (monthStartDay)', () => {
+  const base = (transactions: Transaction[], cards: Card[] = []): ProjectionData => ({
+    accounts: [account(100_000)],
+    cards,
+    debts: [],
+    goals: [],
+    goalContributions: [],
+    transfers: [],
+    balanceAdjustments: [],
+    invoicePayments: [],
+    transactions,
+  });
+  const bill = (id: string, date: string, amount: number) => tx({ id, kind: 'fixed', amount, date, status: 'pending' });
+  const expensesOf = (d: ProjectionData, months: number, startDay: number, today = TODAY) =>
+    projectBalance(d, { today, months, startDay });
+
+  it('o primeiro ponto é o mês financeiro de hoje', () => {
+    const d = base([]);
+    expect(expensesOf(d, 1, 1).points[0]?.month).toBe('2026-12');
+    expect(expensesOf(d, 1, 5).points[0]?.month).toBe('2026-12');
+    expect(expensesOf(d, 1, 5, '2026-12-03').points[0]?.month).toBe('2026-11'); // 03/12 ainda é o mês que começou em 05/11
+    expect(expensesOf(d, 1, 15).points[0]?.month).toBe('2026-11');
+    expect(expensesOf(d, 1, 28).points[0]?.month).toBe('2026-11');
+  });
+
+  it.each([
+    [1, [10_000, 12_000]],
+    [5, [15_000, 7_000]],
+    [15, [0, 22_000]],
+    [28, [10_000, 12_000]],
+  ])('contas a pagar caem no mês financeiro certo (início no dia %i)', (startDay, expected) => {
+    // 20/12 (10.000), 03/01 (5.000) e 06/01 (7.000); hoje 10/12
+    const d = base([bill('a', '2026-12-20', 10_000), bill('b', '2027-01-03', 5_000), bill('c', '2027-01-06', 7_000)]);
+    expect(expensesOf(d, 2, startDay).points.map((p) => p.expenses)).toEqual(expected);
+  });
+
+  it('a média dos variáveis e os dias que faltam seguem o mês financeiro', () => {
+    // 90.000 em 03/12: no mês de calendário é dezembro (fora da média); com início no dia 5 é novembro (dentro)
+    const d = base([tx({ id: 'v', amount: 90_000, date: '2026-12-03', categoryId: 'mercado' })]);
+    expect(expensesOf(d, 1, 1).points[0]?.expenses).toBe(0);
+    // média 30.000/mês; faltam 25 dos 31 dias do mês financeiro (11/12 a 04/01)
+    expect(expensesOf(d, 1, 5).points[0]?.expenses).toBe(Math.round((30_000 * 25) / 31));
+    // histórico em outubro: com dia 1 faltam 21 dias de dezembro; com dia 5, 25 dias do mês que vai até 04/01
+    const old = base([tx({ id: 'v', amount: 90_000, date: '2026-10-20', categoryId: 'mercado' })]);
+    expect(expensesOf(old, 1, 1).points[0]?.expenses).toBe(Math.round((30_000 * 21) / 31));
+    expect(expensesOf(old, 1, 5).points[0]?.expenses).toBe(Math.round((30_000 * 25) / 31));
+  });
+
+  it('recorrência repete o dia dentro do mês financeiro', () => {
+    // Aluguel dia 3 pago em 03/12: com início no dia 5 ele é do mês financeiro de novembro
+    const rent = tx({ id: 'r', kind: 'fixed', amount: 10_000, date: '2026-12-03', recurrence: monthly });
+    const result = expensesOf(base([rent]), 3, 5);
+    expect(result.points.map((p) => [p.month, p.expenses])).toEqual([
+      ['2026-12', 10_000], // 03/01/2027
+      ['2027-01', 10_000], // 03/02/2027
+      ['2027-02', 10_000], // 03/03/2027
+    ]);
+  });
+
+  it('a fatura do crédito pesa no mês financeiro do vencimento', () => {
+    // Fecha 25, vence 03: a compra de 10/12 cai na fatura 2026-12, que vence em 03/01/2027
+    const c: Card = { ...card, closingDay: 25, dueDay: 3 };
+    const d = base([credit({ id: 'x', amount: 30_000, date: '2026-12-10' })], [c]);
+    expect(expensesOf(d, 2, 1).points.map((p) => p.expenses)).toEqual([0, 30_000]);
+    expect(expensesOf(d, 2, 5).points.map((p) => p.expenses)).toEqual([30_000, 0]);
+  });
+
+  it('gastos por categoria seguem o mês financeiro', () => {
+    const d = [tx({ id: 'v', amount: 100, date: '2026-12-03', categoryId: 'x' })];
+    expect(
+      Object.fromEntries(expenseTotalsByCategory({ transactions: d, cards: [] }, ['2026-11', '2026-12'], 5)),
+    ).toEqual({
+      x: [100, 0],
+    });
+    expect(Object.fromEntries(expenseTotalsByCategory({ transactions: d, cards: [] }, ['2026-11', '2026-12']))).toEqual(
+      {
+        x: [0, 100],
+      },
+    );
+  });
+});
