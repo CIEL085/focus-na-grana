@@ -39,7 +39,6 @@ const optionalText = (max = 500) =>
 
 export const accountTypeSchema = z.enum(['checking', 'savings', 'digital', 'cash', 'benefit']);
 export const cardBrandSchema = z.enum(['visa', 'mastercard', 'elo', 'amex', 'hipercard', 'other']);
-export const cardThemeSchema = z.enum(['orange', 'black', 'blue', 'green', 'purple', 'silver']);
 export const cardTextureSchema = z.enum([
   'focus-orange',
   'black',
@@ -119,7 +118,6 @@ export const cardBaseSchema = z.object({
   limit: positiveCents,
   closingDay: dayOfMonth,
   dueDay: dayOfMonth,
-  theme: cardThemeSchema,
   texture: cardTextureSchema,
 });
 export const cardInputSchema = cardBaseSchema;
@@ -458,7 +456,6 @@ const cardEntitySchema = z.object({
   rules: z
     .array(z.object({ fromInvoiceMonth: yearMonthSchema, closingDay: dayOfMonth, dueDay: dayOfMonth }))
     .optional(),
-  theme: cardThemeSchema,
   texture: cardTextureSchema,
 });
 

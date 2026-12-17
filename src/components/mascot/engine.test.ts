@@ -168,7 +168,6 @@ describe('buildFoxSignals', () => {
     limit: 100_000,
     closingDay: 5,
     dueDay: 12,
-    theme: 'black',
     texture: 'black',
   });
   const goal = (name: string, status: Goal['status'], deadline: string): Goal => ({

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 
-import { CARD_BRANDS, CARD_TEXTURES, CARD_THEMES, CreditCard3D } from '@/components/card3d';
+import { CARD_BRANDS, CARD_TEXTURES, CreditCard3D } from '@/components/card3d';
 import {
   Button,
   cn,
@@ -22,7 +22,7 @@ import {
 } from '@/components/ui';
 import { ValidationError } from '@/services/errors';
 import { useCreateCard, useUpdateCard } from '@/services/queries';
-import type { Card, CardBrand, CardTexture, CardTheme } from '@/types/entities';
+import type { Card, CardBrand, CardTexture } from '@/types/entities';
 
 import { cardToFormValues, EMPTY_CARD_FORM, previewFromForm, validateCardForm, type CardFormValues } from './card-form';
 import { ResponsiveDialogContent } from './ResponsiveDialogContent';
@@ -68,7 +68,6 @@ const resolver: Resolver<CardFormValues> = (values) => {
 };
 
 const brandEntries = Object.entries(CARD_BRANDS) as [CardBrand, string][];
-const themeEntries = Object.entries(CARD_THEMES) as [CardTheme, (typeof CARD_THEMES)[CardTheme]][];
 const textureEntries = Object.entries(CARD_TEXTURES) as [CardTexture, (typeof CARD_TEXTURES)[CardTexture]][];
 
 function CardForm({ card, onSaved }: { card: Card | undefined; onSaved: (card: Card) => void }) {
@@ -183,27 +182,6 @@ function CardForm({ card, onSaved }: { card: Card | undefined; onSaved: (card: C
             estão.
           </p>
         ) : null}
-
-        <fieldset>
-          <legend className="text-sm font-medium">Cor de destaque</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {themeEntries.map(([value, theme]) => (
-              <label key={value} title={theme.label} className="relative cursor-pointer">
-                <input type="radio" value={value} className="peer sr-only" {...register('theme')} />
-                <span
-                  aria-hidden
-                  className={cn(
-                    'border-border-control block size-9 rounded-full border-2 transition-[scale,box-shadow] duration-150',
-                    'peer-checked:ring-brand-500 peer-checked:ring-offset-elevated peer-checked:ring-2 peer-checked:ring-offset-2',
-                    'peer-focus-visible:ring-brand-500/60 peer-focus-visible:ring-3 hover:scale-105 reduce-motion:hover:scale-100',
-                  )}
-                  style={{ background: theme.color }}
-                />
-                <span className="sr-only">{theme.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
 
         <fieldset>
           <legend className="text-sm font-medium">Textura</legend>

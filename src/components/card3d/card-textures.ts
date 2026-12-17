@@ -1,5 +1,5 @@
 /**
- * Arte do cartão 3D: fundo de cada textura, cor de cada tema, chip, tarja e reflexo.
+ * Arte do cartão 3D: fundo e brilho de cada textura, chip, tarja e reflexo.
  *
  * EXCEÇÃO À REGRA DE TOKENS (docs/CONTRATOS.md): as cores daqui são a ARTE impressa no cartão, não cor de
  * interface. Elas não mudam com o tema do app e ficam SÓ neste arquivo. Nenhum outro componente pode usar hex/rgb.
@@ -17,7 +17,7 @@ import textureOcean from '@/assets/cards/texture-gradient-ocean.webp';
 import textureSunset from '@/assets/cards/texture-gradient-sunset.webp';
 import textureForest from '@/assets/cards/texture-gradient-forest.webp';
 import textureViolet from '@/assets/cards/texture-gradient-violet.webp';
-import type { CardBrand, CardTexture, CardTheme } from '@/types/entities';
+import type { CardBrand, CardTexture } from '@/types/entities';
 
 export type CardInk = 'light' | 'dark';
 
@@ -27,6 +27,8 @@ export interface CardTextureArt {
   background: string;
   image?: string;
   ink: CardInk;
+  /** Cor do brilho embaixo do cartão (acompanha a cor dominante da textura). */
+  glow: string;
 }
 
 /**
@@ -35,13 +37,14 @@ export interface CardTextureArt {
  */
 export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
   // Laranja #F4511E no ponto mais claro × tinta #140703: 6,1:1
-  'focus-orange': { label: 'Laranja Focus', background: '#f4511e', image: focusOrange, ink: 'dark' },
+  'focus-orange': { label: 'Laranja Focus', background: '#f4511e', image: focusOrange, ink: 'dark', glow: '#ff5722' },
   // #2a2a2a × #f5f5f5: 12,6:1
   black: {
     label: 'Black',
     background: 'radial-gradient(120% 90% at 15% 10%, #2a2a2a 0%, #121212 55%, #050505 100%)',
     image: textureBlack,
     ink: 'light',
+    glow: '#3f3f46',
   },
   // #d6dbe0 (mais claro) × #141414: 13,4:1
   'brushed-metal': {
@@ -52,6 +55,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     ].join(', '),
     image: textureBrushedMetal,
     ink: 'dark',
+    glow: '#a1a1aa',
   },
   // #333333 × #f5f5f5: 11,0:1
   carbon: {
@@ -63,6 +67,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     ].join(', '),
     image: textureCarbon,
     ink: 'light',
+    glow: '#3f3f46',
   },
   // #b9c2ff (mais escuro) × #111111: 11,2:1
   holographic: {
@@ -73,6 +78,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     ].join(', '),
     image: textureHolographic,
     ink: 'dark',
+    glow: '#a5b4fc',
   },
   // #0f766e (mais claro) × #ffffff: 5,5:1
   'gradient-ocean': {
@@ -80,6 +86,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     background: 'linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 45%, #0f766e 100%)',
     image: textureOcean,
     ink: 'light',
+    glow: '#3b82f6',
   },
   // #be123c (mais claro) × #ffffff: 6,2:1
   'gradient-sunset': {
@@ -87,6 +94,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     background: 'linear-gradient(135deg, #9a3412 0%, #be123c 55%, #6b21a8 100%)',
     image: textureSunset,
     ink: 'light',
+    glow: '#e11d48',
   },
   // #15803d (mais claro) × #ffffff: 5,0:1
   'gradient-forest': {
@@ -94,6 +102,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     background: 'linear-gradient(135deg, #14532d 0%, #15803d 55%, #065f46 100%)',
     image: textureForest,
     ink: 'light',
+    glow: '#22c55e',
   },
   // #7c3aed (mais claro) × #ffffff: 5,7:1
   'gradient-violet': {
@@ -101,6 +110,7 @@ export const CARD_TEXTURES: Record<CardTexture, CardTextureArt> = {
     background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #7c3aed 100%)',
     image: textureViolet,
     ink: 'light',
+    glow: '#8b5cf6',
   },
 };
 
@@ -116,16 +126,6 @@ export const CARD_INK: Record<CardInk, { color: string; muted: string; emboss: s
     muted: 'rgb(20 7 3 / 0.84)',
     emboss: '0 1px 0 rgb(255 255 255 / 0.45), 0 -1px 0 rgb(0 0 0 / 0.25)',
   },
-};
-
-/** Tema = cor de destaque do cartão (brilho colorido embaixo dele e marcador nas listas). */
-export const CARD_THEMES: Record<CardTheme, { label: string; color: string }> = {
-  orange: { label: 'Laranja', color: '#ff5722' },
-  black: { label: 'Preto', color: '#3f3f46' },
-  blue: { label: 'Azul', color: '#3b82f6' },
-  green: { label: 'Verde', color: '#22c55e' },
-  purple: { label: 'Roxo', color: '#8b5cf6' },
-  silver: { label: 'Prata', color: '#a1a1aa' },
 };
 
 /** Bandeira só como texto neutro: nada de logotipo de marca real. */
@@ -155,7 +155,7 @@ export function cardGlare(x: number, y: number): string {
   return `radial-gradient(circle at ${x}% ${y}%, rgb(255 255 255 / 0.32) 0%, rgb(255 255 255 / 0.08) 35%, transparent 60%)`;
 }
 
-/** Brilho colorido do tema embaixo do cartão (o contorno de sombra vem do token `shadow-elevated`). */
-export function cardThemeGlow(theme: CardTheme): string {
-  return `0 18px 40px -12px ${CARD_THEMES[theme].color}`;
+/** Brilho colorido embaixo do cartão (o contorno de sombra vem do token `shadow-elevated`). */
+export function cardGlow(texture: CardTexture): string {
+  return `0 18px 40px -12px ${CARD_TEXTURES[texture].glow}`;
 }

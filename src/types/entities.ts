@@ -48,7 +48,6 @@ export interface Account {
 // --------------------------------------------------------------- Cartões
 
 export type CardBrand = 'visa' | 'mastercard' | 'elo' | 'amex' | 'hipercard' | 'other';
-export type CardTheme = 'orange' | 'black' | 'blue' | 'green' | 'purple' | 'silver';
 export type CardTexture =
   | 'focus-orange'
   | 'black'
@@ -86,7 +85,6 @@ export interface Card {
    * Ausente = sempre valeu `closingDay`/`dueDay`.
    */
   rules?: CardRule[] | undefined;
-  theme: CardTheme;
   texture: CardTexture;
 }
 

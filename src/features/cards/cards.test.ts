@@ -64,7 +64,6 @@ describe('validateCardForm', () => {
       limit: 1_234_567,
       closingDay: 3,
       dueDay: 10,
-      theme: 'black',
       texture: 'carbon',
     };
     const result = validateCardForm(cardToFormValues(card));

@@ -191,7 +191,6 @@ describe('cartões e faturas', () => {
       limit: 100_000,
       closingDay: 10,
       dueDay: 17,
-      theme: 'blue',
       texture: 'gradient-ocean',
     });
     await svc.cards.remove(card.id);
@@ -208,7 +207,6 @@ describe('cartões e faturas', () => {
         limit: 1000,
         closingDay: 1,
         dueDay: 8,
-        theme: 'black',
         texture: 'black',
       }),
     ).rejects.toBeInstanceOf(ValidationError);

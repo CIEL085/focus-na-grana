@@ -41,7 +41,6 @@ const card: Card = {
   limit: 500_000,
   closingDay: 5,
   dueDay: 12,
-  theme: 'black',
   texture: 'black',
 };
 
