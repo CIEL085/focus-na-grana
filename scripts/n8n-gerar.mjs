@@ -156,7 +156,13 @@ function link(connections, from, to, output = 0) {
 }
 
 const settings = { executionOrder: 'v1', timezone: 'America/Sao_Paulo' };
-const workflow = (name, nodes, connections) => ({ name, nodes, connections, settings, active: false });
+const workflow = (name, nodes, connections, extraSettings = {}) => ({
+  name,
+  nodes,
+  connections,
+  settings: { ...settings, ...extraSettings },
+  active: false,
+});
 
 // ----------------------------------------------------------------------------------------- a. Alertas
 
@@ -561,7 +567,8 @@ try {
   link(c, 'Leu o extrato?', 'Gravar linhas', 0);
   link(c, 'Leu o extrato?', 'Marcar erro de leitura', 1);
   link(c, 'Gravar linhas', 'Marcar erro ao gravar', 1);
-  return workflow(name, nodes, c);
+  // Roda a cada minuto: só guarda no histórico do N8N as execuções que deram erro.
+  return workflow(name, nodes, c, { saveDataSuccessExecution: 'none' });
 }
 
 // ---------------------------------------------------------------------------------- d. Rentabilidade
