@@ -68,7 +68,7 @@ export function RemoveCardDialog({ card, onOpenChange, onRemoved }: RemoveCardDi
             <Button variant="ghost">{error ? 'Entendi' : 'Cancelar'}</Button>
           </DialogClose>
           {error ? null : (
-            <Button variant="danger" loading={remove.isPending} onClick={() => void confirm()}>
+            <Button variant="danger" needsConnection loading={remove.isPending} onClick={() => void confirm()}>
               Remover cartão
             </Button>
           )}

@@ -5,6 +5,7 @@ import { buttonVariants, iconButtonSizes, type ButtonVariantProps } from './butt
 import { cn } from './cn';
 import { SpiralLoader } from './SpiralLoader';
 import { usePressableClasses } from './use-motion-classes';
+import { useOnlineStatus } from './use-online-status';
 
 export interface ButtonProps extends ComponentProps<'button'>, ButtonVariantProps {
   /** Renderiza o filho (ex.: um <Link>) com a aparência do botão. */
@@ -13,6 +14,11 @@ export interface ButtonProps extends ComponentProps<'button'>, ButtonVariantProp
   loading?: boolean;
   /** Ícone antes do texto (trocado pela espiral durante o loading). */
   icon?: ReactNode;
+  /**
+   * Desabilita o botão sem conexão (não há fila offline: a alteração não seria salva). Padrão: ligado nos
+   * botões `type="submit"`; passe `true` em botões de confirmação que gravam (ex.: excluir).
+   */
+  needsConnection?: boolean;
 }
 
 export function Button({
@@ -23,17 +29,20 @@ export function Button({
   asChild = false,
   loading = false,
   icon,
-  disabled,
+  disabled: disabledProp,
+  needsConnection,
   children,
   type,
   ...props
 }: ButtonProps) {
   const pressable = usePressableClasses();
+  const online = useOnlineStatus();
+  const disabled = disabledProp === true || ((needsConnection ?? type === 'submit') && !online);
   const classes = cn(buttonVariants({ variant, size, block }), pressable, className);
 
   if (asChild) {
     // O filho (ex.: <a>) não tem `disabled`: inativo vira aria-disabled, sai do Tab e ignora clique e Enter
-    const inactive = disabled === true || loading;
+    const inactive = disabled || loading;
     return (
       <Slot.Root
         className={classes}
@@ -59,7 +68,7 @@ export function Button({
     <button
       type={type ?? 'button'}
       className={classes}
-      disabled={disabled === true || loading}
+      disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...props}
     >
