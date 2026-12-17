@@ -63,9 +63,9 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 | ------------ | ------------------------ | ----------------------------------------------------------------------------------- |
 | `banco`      | `feat/fase-2-banco`      | Em andamento (redisparado em 17/12; a 1ª tentativa não deixou commits).             |
 | `auth`       | `feat/fase-2-auth`       | Pronto (4 commits; 528 testes verdes). Falta teste ponta a ponta com Supabase real. |
-| `regras`     | `feat/fase-2-regras`     | Em andamento.                                                                       |
+| `regras`     | `feat/fase-2-regras`     | Pronto (6 commits; 556 testes verdes). |
 | `automacoes` | `feat/fase-2-automacoes` | Em andamento.                                                                       |
-| `contrato`   | `feat/fase-2-contrato`   | Em andamento.                                                                       |
+| `contrato`   | `feat/fase-2-contrato`   | Pronto (6 commits; 524 testes no mock + 101 de contrato prontos para o Supabase). |
 | `api`        | —                        | Aguardando o `banco`.                                                               |
 | `sync`       | —                        | Aguardando o `banco`.                                                               |
 
