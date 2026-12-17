@@ -53,12 +53,13 @@ $$;
 --
 -- * Lançamento: `status = 'pending'`, despesa (kind <> 'income'), fora do crédito (no crédito quem vence é a
 --   fatura). O vencimento é `date`.
--- * Fatura (replica src/lib/invoices.ts): soma dos lançamentos de crédito por (card_id, invoice_month) sem
---   pagamento em `invoice_payments`. Regra do mês = a mais recente de `card_rules` com
---   from_invoice_month <= invoice_month (sem nenhuma, vale a do cartão). Fechamento = closing_day do mês da
---   fatura; vencimento = due_day do mesmo mês se due_day > closing_day, senão do mês seguinte; dia 31 em mês
+-- * Fatura: soma dos lançamentos de crédito por (card_id, invoice_month) sem pagamento em `invoice_payments`
+--   (mesma conta de src/lib/invoices.ts: `invoiceTotal`). Fechamento e vencimento vêm de
+--   `private.invoice_closing_date` / `private.invoice_due_date` (migration do agente `banco`), que replicam
+--   `closingDateOf`/`dueDateOf`: regra mais recente de `card_rules` com from_invoice_month <= o mês da fatura
+--   (senão a do cartão); vencimento no mesmo mês se due_day > closing_day, senão no seguinte; dia 31 em mês
 --   curto vira o último dia. Só entra fatura já FECHADA (hoje >= fechamento) e com total > 0: antes disso o
---   total ainda muda. Se mudar a regra em src/lib/invoices.ts, mude aqui também.
+--   total ainda muda. Uma única fonte da regra: se ela mudar em src/lib, o `banco` muda lá e isto acompanha.
 create or replace function public.n8n_due_digest(p_user_id uuid, p_today date, p_days integer default 3)
 returns jsonb
 language sql
@@ -93,38 +94,16 @@ as $$
       )
     group by t.card_id, t.invoice_month
   ),
-  inv_rule as (
-    select it.card_id,
-           it.invoice_month,
-           it.total,
-           c.nickname,
-           to_date(it.invoice_month || '-01', 'YYYY-MM-DD') as m0,
-           coalesce(r.closing_day, c.closing_day) as closing_day,
-           coalesce(r.due_day, c.due_day) as due_day
-    from inv_total it
-    join public.cards c on c.user_id = p_user_id and c.id = it.card_id
-    left join lateral (
-      select cr.closing_day, cr.due_day
-      from public.card_rules cr
-      where cr.user_id = p_user_id and cr.card_id = it.card_id and cr.from_invoice_month <= it.invoice_month
-      order by cr.from_invoice_month desc
-      limit 1
-    ) r on true
-  ),
-  inv_due_month as (
-    select ir.*,
-           case when ir.due_day > ir.closing_day then ir.m0 else (ir.m0 + interval '1 month')::date end as due_m0
-    from inv_rule ir
-  ),
   inv as (
     select 'invoice'::text as item_type,
-           d.card_id::text || ':' || d.invoice_month as ref_id,
-           'Fatura ' || d.nickname as label,
-           (d.due_m0 + (least(d.due_day, extract(day from (d.due_m0 + interval '1 month' - interval '1 day'))::integer) - 1))::date as due_date,
-           d.total as amount,
-           (d.m0 + (least(d.closing_day, extract(day from (d.m0 + interval '1 month' - interval '1 day'))::integer) - 1))::date as closing_date
-    from inv_due_month d
-    where d.total > 0
+           it.card_id::text || ':' || it.invoice_month as ref_id,
+           'Fatura ' || c.nickname as label,
+           private.invoice_due_date(it.card_id, it.invoice_month) as due_date,
+           it.total as amount,
+           private.invoice_closing_date(it.card_id, it.invoice_month) as closing_date
+    from inv_total it
+    join public.cards c on c.user_id = p_user_id and c.id = it.card_id
+    where it.total > 0
   ),
   items as (
     select item_type, ref_id, label, due_date, amount from tx

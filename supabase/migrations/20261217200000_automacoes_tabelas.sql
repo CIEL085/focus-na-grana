@@ -8,20 +8,8 @@
 --   import_rows            só o N8N grava; a pessoa revisa (categoria, descrição, selected) e apaga linhas.
 -- O N8N usa a chave service_role (ignora a RLS) e NUNCA grava em `transactions`.
 --
--- Depende das tabelas do schema principal (agente `banco`): `categories` e `accounts`, ambas com
--- `unique (user_id, id)` para a FK composta (planejamento §3.1).
-
--- Atualiza `updated_at` (função própria para não depender do nome usado no schema principal).
-create or replace function public.automacoes_touch_updated_at()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  new.updated_at = now();
-  return new;
-end;
-$$;
+-- Depende do schema principal (agente `banco`, migrations 2026121710xxxx): `public.set_updated_at()`, `categories` e
+-- `accounts` (ambas com `unique (user_id, id)` para a FK composta, planejamento §3.1) e a publicação `supabase_realtime`.
 
 -- --------------------------------------------------------------------------- notification_settings
 -- Uma linha por pessoa, criada pelo app quando ela abre as configurações de automação. Sem linha = tudo desligado.
@@ -47,7 +35,7 @@ create table public.notification_settings (
 
 create trigger notification_settings_updated_at
   before update on public.notification_settings
-  for each row execute function public.automacoes_touch_updated_at();
+  for each row execute function public.set_updated_at();
 
 alter table public.notification_settings enable row level security;
 
@@ -152,7 +140,7 @@ create index import_jobs_account_idx on public.import_jobs (user_id, account_id)
 
 create trigger import_jobs_updated_at
   before update on public.import_jobs
-  for each row execute function public.automacoes_touch_updated_at();
+  for each row execute function public.set_updated_at();
 
 alter table public.import_jobs enable row level security;
 
@@ -211,3 +199,23 @@ create policy import_rows_delete on public.import_rows
 -- Na revisão a pessoa ajusta só categoria, descrição e se a linha entra; data e valor vêm do extrato.
 revoke update on public.import_rows from anon, authenticated;
 grant update (category_id, description, selected) on public.import_rows to authenticated;
+
+-- ---------------------------------------------------------------------------- Realtime
+-- O app acompanha o status do extrato (pending -> ready) e as dicas novas sem recarregar (mesmo critério do schema
+-- principal: a publicação respeita a RLS e só existe no Supabase de verdade).
+do $$
+declare
+  t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['import_jobs', 'import_rows', 'fox_messages', 'notification_settings'] loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end;
+$$;

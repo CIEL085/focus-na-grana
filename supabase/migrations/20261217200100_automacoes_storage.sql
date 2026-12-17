@@ -33,7 +33,7 @@ create policy extratos_insert on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'extratos'
-    and name ~ '^[0-9a-fA-F-]{36}/[^/]+\.(csv|ofx|txt)$'
+    and name ~* '^[0-9a-f-]{36}/[^/]+\.(csv|ofx|txt)$'
     and split_part(name, '/', 1) = (select auth.uid())::text
   );
 
