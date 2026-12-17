@@ -1,0 +1,58 @@
+# Fase 2 — Como o trabalho foi dividido entre agentes
+
+Documento vivo do orquestrador (Claude Opus 5.5). Cada agente é um Claude Sonnet 5.5 com esforço alto,
+trabalhando na **sua própria worktree e branch**, a partir da branch base `feat/fase-2`. O orquestrador
+integra (merge) tudo de volta em `feat/fase-2`, roda typecheck/lint/testes/build e abre o PR para `main`.
+
+Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `docs/CONTRATOS.md`.
+
+## Decisões tomadas antes de começar (17/12/2026)
+
+| #   | Decisão                         | Resposta                                                                                               |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 1   | Onde fica a lógica              | CRUD direto no Supabase (REST + RLS), operações de várias linhas em RPC, cálculos em `src/lib`.        |
+| 2   | Tema × textura do cartão        | Só a textura. O campo `theme` sai do cartão (tipos, Zod, cadastro, mock) e não vai para o banco.       |
+| 4   | Modo demonstração               | `VITE_DATA_SOURCE=mock` (padrão sem `VITE_SUPABASE_URL`). Ver `src/services/config.ts`.                |
+| 6   | Ambientes                       | Sem Docker nesta máquina: um projeto Supabase remoto novo, dedicado ao app, faz o papel de dev/teste.  |
+| 8a  | Patrimônio e fatura aberta      | O patrimônio **desconta** a fatura aberta dos cartões.                                                 |
+| 8b  | "Fatura atual"                  | É a **próxima a vencer** (a mais antiga não paga cujo vencimento ainda não passou).                     |
+| 8c  | Recorrência                     | Gerar **12 ocorrências** continua valendo.                                                             |
+| 9   | Fuso horário                    | `America/Sao_Paulo` padrão, campo `timezone` nas Configurações.                                        |
+
+## Base comum (Etapa 0, feita pelo orquestrador)
+
+- `@supabase/supabase-js` (dependência) e `supabase` CLI (devDependency).
+- `supabase/config.jsonc` (gerado por `supabase init`), migrations em `supabase/migrations/`.
+- `src/services/config.ts`: `DATA_SOURCE` e `isApiMode`.
+- `src/services/api/client.ts`: `getSupabase()` (só a chave pública).
+- `scripts/with-env.mjs`: roda comandos com o `.env.local` carregado, sem imprimir valores.
+- `npm run db:push` / `db:lint`: aplicam/checam as migrations no projeto remoto via `SUPABASE_DB_URL`.
+- `.env.example`: variáveis do front (`VITE_*`) e só-locais (`SUPABASE_DB_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+  `N8N_API_URL`, `N8N_API_KEY`).
+
+## Regras para todos os agentes
+
+1. Trabalhe só na sua worktree (`.claude/worktrees/<nome>`) e branch (`feat/fase-2-<nome>`). Não mexa em
+   `main` nem em `feat/fase-2`. Não faça push. Commits em Conventional Commits, em português, terminando com
+   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+2. Só toque nos arquivos do seu escopo. Se precisar mudar algo fora dele, faça o mínimo e registre no seu
+   relatório.
+3. Repo público: nada de credencial, URL de webhook, e-mail ou dado real. Nunca leia nem imprima valores do
+   `.env.local`.
+4. Antes de terminar: `npm run typecheck`, `npm run lint`, `npm test` verdes na sua worktree.
+5. Escreva o relatório do que fez em `docs/fase-2/agentes/<nome>.md` (o que, por quê, arquivos, como testar,
+   pendências). Esse material vira a apresentação da aula.
+6. Textos de interface e mensagens de erro em pt-BR, no mesmo tom da Fase 1.
+
+## Agentes
+
+| Leva | Agente       | Etapa do plano      | Escopo                                                                                      |
+| ---- | ------------ | ------------------- | ------------------------------------------------------------------------------------------- |
+| 1    | `banco`      | 1 (+RPCs da 3)      | Schema, RLS, índices, triggers, catálogos, RPCs, `seed.sql`, testes de banco (`test:db`).   |
+| 1    | `auth`       | 2                   | Telas `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, rotas protegidas, sair, excluir conta. |
+| 1    | `regras`     | 5 + decisões 2, 8, 9 | `monthStartDay` em `src/lib`, patrimônio e fatura atual, `timezone`, remoção de `theme`.   |
+| 1    | `automacoes` | 7 (banco + N8N)     | Tabelas das automações, Storage, 4 workflows do N8N em `n8n/`.                              |
+| 1    | `contrato`   | 3 (testes) + 4 (UI) | Suíte de contrato parametrizada, `data.importAppData`, banner "sem conexão".                |
+| 2    | `api`        | 3                   | `src/services/api/` completo (REST, RPCs, mappers, erros, `loadSnapshot`).                  |
+| 2    | `sync`       | 4 + 7 (front)       | Realtime, importação do navegador, telas das automações (alertas, dicas IA, extrato).      |
+| 3    | orquestrador | 6 + revisão         | Aplicar no Supabase, publicar no N8N e na Vercel, revisão de segurança, relatório final.   |
