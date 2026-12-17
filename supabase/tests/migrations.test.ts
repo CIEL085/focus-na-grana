@@ -29,6 +29,27 @@ describe('migrations', () => {
     expect(await rows(db, 'select 1 from public.tags where user_id = $1', [id])).toHaveLength(12);
   });
 
+  it('Realtime publica as 16 tabelas da pessoa (e tips não)', async () => {
+    const t = await rows<{ tablename: string }>(
+      db,
+      "select tablename from pg_publication_tables where pubname = 'supabase_realtime'",
+    );
+    expect(t).toHaveLength(16);
+    expect(t.map((r) => r.tablename)).not.toContain('tips');
+  });
+
+  it('nenhuma função de public/private é executável por visitante; as RPCs são por quem está logado', async () => {
+    const fns = await rows<{ sig: string; anon: boolean; auth: boolean; trig: boolean }>(
+      db,
+      `select p.oid::regprocedure::text as sig, has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as auth, p.prorettype = 'trigger'::regtype as trig
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public', 'private') and p.prokind = 'f'`,
+    );
+    expect(fns.length).toBeGreaterThan(40);
+    expect(fns.filter((f) => f.anon).map((f) => f.sig)).toEqual([]);
+    expect(fns.filter((f) => !f.auth && !f.trig).map((f) => f.sig)).toEqual(['private.seed_user_defaults(uuid)']);
+  });
+
   it('seed.sql roda inteiro e deixa as duas contas separadas', async () => {
     const seeded = await createTestDb({ seed: true });
     const perUser = await rows<{ user_id: string; n: number }>(
