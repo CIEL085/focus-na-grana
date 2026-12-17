@@ -97,8 +97,9 @@ describe('subscribeToRealtimeChanges', () => {
     const tx = bindings.filter((b) => b.filter.table === 'transactions').map((b) => b.filter);
     expect(tx).toContainEqual({ event: '*', schema: 'public', table: 'transactions', filter: 'user_id=eq.user-1' });
     expect(tx).toContainEqual({ event: 'DELETE', schema: 'public', table: 'transactions' });
-    expect(bindings.find((b) => b.filter.table === 'profiles' && b.filter.event === '*')?.filter.filter).toBe(
-      'id=eq.user-1',
+    // Fora da publicação (revisão de segurança): assinar derrubaria o canal inteiro.
+    expect(bindings.some((b) => b.filter.table === 'profiles' || b.filter.table === 'notification_settings')).toBe(
+      false,
     );
     for (const b of bindings.filter((x) => x.filter.event === 'DELETE')) expect(b.filter.filter).toBeUndefined();
     stop();

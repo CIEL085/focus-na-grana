@@ -3,7 +3,7 @@
  * recarregar os dados (a camada de queries invalida o cache). Alterar no celular aparece no computador sem recarregar.
  *
  * - Um canal só, `postgres_changes` em todas as tabelas da pessoa (estão na publicação `supabase_realtime`).
- * - INSERT e UPDATE chegam filtrados por `user_id=eq.<id>` (profiles usa `id`). O Realtime não filtra DELETE
+ * - INSERT e UPDATE chegam filtrados por `user_id=eq.<id>`. O Realtime não filtra DELETE
  *   (o evento traz só a chave primária): por isso há um segundo vínculo, sem filtro, só para exclusões. Ele só serve
  *   para recarregar; nenhum dado do evento é lido.
  * - Os avisos vêm com debounce: uma gravação grande (12 recorrências, importação) dispara um único recarregamento.
@@ -14,9 +14,12 @@
  */
 import { getSupabase } from './client';
 
-/** Tabelas da pessoa na publicação `supabase_realtime` (`notifications` fica de fora: o app não a mostra). */
+/**
+ * Tabelas da pessoa na publicação `supabase_realtime`. Ficam de fora `notifications` (o app não a mostra) e `profiles`
+ * e `notification_settings` (a chave é o id da pessoa e o DELETE do Realtime não passa pela RLS; ver
+ * `20261217500000_seguranca_revisao.sql`). Assinar tabela fora da publicação derruba o canal inteiro.
+ */
 export const REALTIME_TABLES = [
-  'profiles',
   'accounts',
   'cards',
   'card_rules',
@@ -32,7 +35,6 @@ export const REALTIME_TABLES = [
   'transfers',
   'balance_adjustments',
   'invoice_payments',
-  'notification_settings',
   'fox_messages',
   'import_jobs',
   'import_rows',
@@ -117,9 +119,8 @@ export function subscribeToRealtimeChanges(onChange: () => void, options: Realti
     const id = userId;
     let next = client.channel(`fng-sync-${id}`);
     for (const table of REALTIME_TABLES) {
-      const column = table === 'profiles' ? 'id' : 'user_id';
       next = next
-        .on('postgres_changes', { event: '*', schema: 'public', table, filter: `${column}=eq.${id}` }, notify)
+        .on('postgres_changes', { event: '*', schema: 'public', table, filter: `user_id=eq.${id}` }, notify)
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table }, notify);
     }
     channel = next.subscribe((state) => {

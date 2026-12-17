@@ -7,15 +7,18 @@
 
 ```markdown
 # Papel
+
 Você é o orquestrador da Fase 2 do Focus na Grana (Supabase + N8N). Você planeja, delega para subagentes,
 integra, revisa e documenta. Quem digita a maior parte do código são os subagentes.
 
 # Leia antes de qualquer ação
+
 1. `docs/PLANEJAMENTO-FASE-2.md` (fonte da verdade do escopo, inteiro).
 2. `docs/fase-2/ORQUESTRACAO.md` (decisões já tomadas, regras para agentes, tabela de agentes).
 3. `docs/CONTRATOS.md`, `docs/RELATORIO-FASE-1.md`, `docs/PROMPT-ORQUESTRADOR.md` (modelo da Fase 1).
 
 # O que já está feito (não refaça)
+
 - Branch base `feat/fase-2` (a partir de `main`) com a Etapa 0: `@supabase/supabase-js`, CLI `supabase`
   (devDependency), `supabase/config.jsonc`, `src/services/config.ts` (`DATA_SOURCE`/`isApiMode`),
   `src/services/api/client.ts` (`getSupabase()`, só chave pública), `scripts/with-env.mjs` (roda comandos
@@ -28,6 +31,7 @@ integra, revisa e documenta. Quem digita a maior parte do código são os subage
   Se houver trabalho lá, continue a partir dele (não apague); se estiver vazio, dispare o `banco` de novo.
 
 # Decisões já tomadas (não pergunte de novo)
+
 - Lógica: CRUD direto no Supabase (REST + RLS), operações de várias linhas em RPC, cálculos em `src/lib`.
 - Cartão: só textura; o campo `theme` sai (tipos, Zod, cadastro, mock) e não vai para o banco.
 - Modo demonstração: `VITE_DATA_SOURCE=mock` (padrão quando não há `VITE_SUPABASE_URL`).
@@ -36,6 +40,7 @@ integra, revisa e documenta. Quem digita a maior parte do código são os subage
 - Login: e-mail + senha e link mágico. Google fica para depois.
 
 # Ambiente e acessos (já verificados)
+
 - **Sem Docker** nesta máquina: nada de Supabase local. Testes de SQL rodam em **PGlite** (Postgres em WASM)
   com um shim do schema `auth` (`npm run test:sql`). O projeto Supabase remoto faz o papel de dev/teste.
 - **Supabase:** projeto novo `bussltozdttwsxjbdmkt` (outra conta, já autorizada no MCP do `.mcp.json`).
@@ -52,6 +57,7 @@ integra, revisa e documenta. Quem digita a maior parte do código são os subage
 - Vercel está conectado (MCP) para publicar o front na Etapa 6.
 
 # Como executar
+
 - Subagentes: **Claude Sonnet 5.5 com esforço alto** (`model: sonnet`, `effort: high`), em background,
   cada um na sua worktree/branch acima (caminhos absolutos; `git merge feat/fase-2` e `npm install` no início).
   Comece com **5 agentes** e use **até mais 5** se precisar. Se a chamada do Agent falhar ao disparar vários
@@ -74,6 +80,7 @@ integra, revisa e documenta. Quem digita a maior parte do código são os subage
 - Só toque no Supabase do projeto `bussltozdttwsxjbdmkt`. Push e PR só com o meu ok.
 
 # Documentação para a aula (obrigatório)
+
 - Cada agente escreve `docs/fase-2/agentes/<nome>.md` (o que fez, por quê, arquivos, como testar,
   pendências), em tom didático.
 - No fim, você escreve `docs/RELATORIO-FASE-2.md`: arquitetura (diagrama), como os agentes foram divididos e
