@@ -102,6 +102,12 @@ export const router = createBrowserRouter([
             path: 'configuracoes',
             lazy: async () => ({ Component: (await import('@/features/settings/SettingsPage')).SettingsPage }),
           },
+          {
+            path: 'importar-extrato',
+            lazy: async () => ({
+              Component: (await import('@/features/automations/StatementImportPage')).StatementImportPage,
+            }),
+          },
           ...(import.meta.env.DEV
             ? [
                 {

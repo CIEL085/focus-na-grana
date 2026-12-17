@@ -10,6 +10,7 @@ import type { Tip } from '@/types/entities';
 
 import { Calculators } from './Calculators';
 import { Checklists } from './Checklists';
+import { FoxAiTips } from './FoxAiTips';
 import { TipDetailDialog, TipLibrary } from './TipLibrary';
 import { EDUCATIONAL_NOTICE, TILE_CLASS, tipsForYou, userStatusFrom } from './tips-view';
 
@@ -30,6 +31,7 @@ export function TipsPage() {
         title="Dicas"
         description="Conceitos, checklists e calculadoras para decidir com mais calma, no seu ritmo."
       />
+      <FoxAiTips />
       {/* Com a consulta em erro a seção some (a biblioteca abaixo já mostra o erro), em vez de carregar para sempre */}
       <ForYou tips={tips.isError ? [] : tips.data} onOpen={openTip} />
       <Tabs defaultValue="biblioteca" className="flex flex-col gap-5">

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, RotateCcw } from 'lucide-react';
+import { CloudUpload, Download, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   Button,
@@ -16,8 +17,11 @@ import {
 } from '@/components/ui';
 import { ResponsiveDialogContent } from '@/features/cards/ResponsiveDialogContent';
 import { ErrorBox } from '@/features/customize/ErrorBox';
+import { LocalImportDialog } from '@/features/import-local/LocalImportDialog';
+import { detectLocalData, type LocalData } from '@/services/local-data';
 import { todayISO } from '@/lib/dates';
 // shortcut: restaurar o seed só existe no mock; na Fase 2 vira uma operação do serviço (ou some).
+import { isApiMode } from '@/services/config';
 import { resetMockData } from '@/services/dev';
 import { useExportData } from '@/services/queries';
 import { useMascot } from '@/stores/mascot';
@@ -75,26 +79,86 @@ export function DataSection() {
           Exportar JSON
         </Button>
       </div>
+      {isApiMode ? <ApiDataRows /> : null}
+      {isApiMode ? null : (
+        <>
+          <div className="border-border border-t" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="font-medium">Restaurar dados de exemplo</p>
+              <p className="text-muted text-sm">
+                Apaga o que você cadastrou e volta para os dados fictícios do início. Exporte antes se quiser guardar.
+              </p>
+            </div>
+            <Button
+              variant="danger"
+              icon={<RotateCcw />}
+              onClick={() => {
+                setConfirmOpen(true);
+              }}
+            >
+              Restaurar…
+            </Button>
+          </div>
+          <ResetDialog open={confirmOpen} onOpenChange={setConfirmOpen} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Só com conta: enviar os dados que a Fase 1 deixou neste navegador e importar o extrato do banco. */
+function ApiDataRows() {
+  const [found, setFound] = useState<LocalData | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  function check() {
+    const data = detectLocalData();
+    setChecked(true);
+    setFound(data);
+    if (data) setOpen(true);
+  }
+
+  return (
+    <>
       <div className="border-border border-t" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <p className="font-medium">Restaurar dados de exemplo</p>
-          <p className="text-muted text-sm">
-            Apaga o que você cadastrou e volta para os dados fictícios do início. Exporte antes se quiser guardar.
+          <p className="font-medium">Importar dados deste navegador</p>
+          <p className="text-muted text-sm" role="status">
+            {checked && found === null
+              ? 'Não achei dados seus guardados neste navegador (só os de demonstração, ou nada).'
+              : 'Se você usou o app antes da conta, os dados podem estar guardados aqui. Envio só se você confirmar.'}
           </p>
         </div>
-        <Button
-          variant="danger"
-          icon={<RotateCcw />}
-          onClick={() => {
-            setConfirmOpen(true);
-          }}
-        >
-          Restaurar…
+        <Button variant="secondary" icon={<CloudUpload />} onClick={check}>
+          Procurar e importar
         </Button>
       </div>
-      <ResetDialog open={confirmOpen} onOpenChange={setConfirmOpen} />
-    </div>
+      {found ? (
+        <LocalImportDialog
+          open={open}
+          onOpenChange={setOpen}
+          found={found}
+          onCleared={() => {
+            setFound(null);
+          }}
+        />
+      ) : null}
+      <div className="border-border border-t" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="font-medium">Importar extrato do banco</p>
+          <p className="text-muted text-sm">
+            Envie o CSV ou OFX do seu banco, revise e confirme. Os lançamentos só entram depois da sua revisão.
+          </p>
+        </div>
+        <Button variant="secondary" icon={<FileSpreadsheet />} asChild>
+          <Link to="/importar-extrato">Importar extrato</Link>
+        </Button>
+      </div>
+    </>
   );
 }
 

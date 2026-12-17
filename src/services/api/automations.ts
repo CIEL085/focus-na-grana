@@ -144,6 +144,12 @@ function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   return result.data;
 }
 
+/** Resultado de uma consulta que não pode vir vazia (o erro já foi tratado antes). */
+function required<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('O servidor não devolveu o registro gravado.');
+  return value;
+}
+
 /** `client` é o cliente do `supabase-js` da pessoa logada (o app usa `getSupabase()`; os testes injetam o deles). */
 export function createApiAutomationsService(client: SupabaseClient = getSupabase()): AutomationsService {
   const fail = (error: unknown): never => {
@@ -183,7 +189,7 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
         .select('*')
         .single<SettingsRow>();
       if (error) fail(error);
-      return settingsFromRow(data as SettingsRow);
+      return settingsFromRow(required(data));
     },
 
     async listFoxMessages() {
@@ -194,7 +200,7 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
         .order('created_at', { ascending: false })
         .order('position', { ascending: true })
         .limit(50)
-        .returns<FoxRow[]>();
+        .overrideTypes<FoxRow[], { merge: false }>();
       if (error) fail(error);
       return (data ?? []).filter((row) => isFoxMessageActive(row.expires_at)).map(foxMessageFromRow);
     },
@@ -217,7 +223,7 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
         .select('*')
         .order('created_at', { ascending: false })
         .limit(20)
-        .returns<JobRow[]>();
+        .overrideTypes<JobRow[], { merge: false }>();
       if (error) fail(error);
       return (data ?? []).map(importJobFromRow);
     },
@@ -252,7 +258,7 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
         await client.storage.from(BUCKET).remove([path]); // melhor esforço: não deixa arquivo órfão
         fail(error);
       }
-      return importJobFromRow(data as JobRow);
+      return importJobFromRow(required(data));
     },
 
     async retryImport(id) {
@@ -287,7 +293,7 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
           .eq('job_id', jobId)
           .order('position', { ascending: true })
           .range(from, from + PAGE - 1)
-          .returns<RowRow[]>();
+          .overrideTypes<RowRow[], { merge: false }>();
         if (error) fail(error);
         all.push(...(data ?? []));
         if ((data?.length ?? 0) < PAGE) break;
@@ -315,15 +321,15 @@ export function createApiAutomationsService(client: SupabaseClient = getSupabase
 
     async confirmImport(input: ConfirmImportInput): Promise<ImportResult> {
       const data = parse(confirmImportInputSchema, input);
-      const { data: result, error } = await client.rpc('confirm_import', {
+      const response = await client.rpc('confirm_import', {
         p_job_id: data.jobId,
         p_account_id: data.accountId,
         p_payment_method: data.paymentMethod ?? 'pix',
         p_invert_signs: data.invertSigns ?? false,
       });
-      if (error) fail(error);
-      const { created, skipped, ignored } = result as ImportResult;
-      return { created, skipped, ignored };
+      if (response.error) fail(response.error);
+      const outcome = response.data as ImportResult;
+      return { created: outcome.created, skipped: outcome.skipped, ignored: outcome.ignored };
     },
   };
 }

@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { REALTIME_TABLES, subscribeToRealtimeChanges, type RealtimeClientLike } from './realtime-channel';
 
-type Binding = { filter: { event: string; table: string; filter?: string }; callback: () => void };
+interface Binding {
+  filter: { event: string; table: string; filter?: string };
+  callback: () => void;
+}
 
 /** Cliente falso: guarda os vínculos do canal e deixa o teste disparar eventos e estados. */
 function fakeClient(initialUser: string | null = 'user-1') {
   const channels: FakeChannel[] = [];
-  const removed: FakeChannel[] = [];
+  const removed: unknown[] = [];
   let authCallback: ((event: string, session: { user: { id: string } } | null) => void) | undefined;
   const unsubscribeAuth = vi.fn();
 
@@ -39,12 +42,14 @@ function fakeClient(initialUser: string | null = 'user-1') {
       return channel;
     },
     removeChannel(channel) {
-      removed.push(channel as FakeChannel);
+      removed.push(channel);
     },
     auth: {
       onAuthStateChange(callback) {
         authCallback = callback;
-        queueMicrotask(() => callback('INITIAL_SESSION', initialUser === null ? null : { user: { id: initialUser } }));
+        queueMicrotask(() => {
+          callback('INITIAL_SESSION', initialUser === null ? null : { user: { id: initialUser } });
+        });
         return { data: { subscription: { unsubscribe: unsubscribeAuth } } };
       },
     },
@@ -54,11 +59,19 @@ function fakeClient(initialUser: string | null = 'user-1') {
     channels,
     removed,
     unsubscribeAuth,
-    signIn: (id: string | null) => authCallback?.('SIGNED_IN', id === null ? null : { user: { id } }),
+    signIn: (id: string | null) => {
+      authCallback?.('SIGNED_IN', id === null ? null : { user: { id } });
+    },
   };
 }
 
 class FakeWindow extends EventTarget {}
+
+function channelAt<T>(list: T[], index: number): T {
+  const found = list[index];
+  if (found === undefined) throw new Error(`Sem canal ${index}`);
+  return found;
+}
 
 /** Deixa o login inicial e o `setTimeout(0)` de abertura do canal rodarem. */
 async function settle() {
@@ -79,7 +92,7 @@ describe('subscribeToRealtimeChanges', () => {
     await settle();
 
     expect(f.channels).toHaveLength(1);
-    const { bindings } = f.channels[0]!;
+    const { bindings } = channelAt(f.channels, 0);
     expect(bindings).toHaveLength(REALTIME_TABLES.length * 2);
     const tx = bindings.filter((b) => b.filter.table === 'transactions').map((b) => b.filter);
     expect(tx).toContainEqual({ event: '*', schema: 'public', table: 'transactions', filter: 'user_id=eq.user-1' });
@@ -101,7 +114,7 @@ describe('subscribeToRealtimeChanges', () => {
       document: undefined,
     });
     await settle();
-    const channel = f.channels[0]!;
+    const channel = channelAt(f.channels, 0);
 
     for (let i = 0; i < 12; i++) channel.emit('transactions');
     channel.emit('accounts', 'DELETE');
@@ -122,7 +135,7 @@ describe('subscribeToRealtimeChanges', () => {
     f.signIn('user-2');
     await settle();
     expect(f.channels).toHaveLength(1);
-    expect(f.channels[0]!.name).toContain('user-2');
+    expect(channelAt(f.channels, 0).name).toContain('user-2');
 
     f.signIn(null);
     await settle();
@@ -155,22 +168,22 @@ describe('subscribeToRealtimeChanges', () => {
       document: undefined,
     });
     await settle();
-    f.channels[0]!.statusCallback?.('SUBSCRIBED');
+    channelAt(f.channels, 0).statusCallback?.('SUBSCRIBED');
     await vi.advanceTimersByTimeAsync(200);
     expect(onChange).not.toHaveBeenCalled(); // primeira conexão não recarrega
 
-    f.channels[0]!.statusCallback?.('CHANNEL_ERROR');
+    channelAt(f.channels, 0).statusCallback?.('CHANNEL_ERROR');
     await vi.advanceTimersByTimeAsync(999);
     expect(f.channels).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(2);
     expect(f.channels).toHaveLength(2); // 1ª tentativa
-    f.channels[1]!.statusCallback?.('TIMED_OUT');
+    channelAt(f.channels, 1).statusCallback?.('TIMED_OUT');
     await vi.advanceTimersByTimeAsync(4999);
     expect(f.channels).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(2);
     expect(f.channels).toHaveLength(3); // 2ª, com a pausa maior
 
-    f.channels[2]!.statusCallback?.('SUBSCRIBED');
+    channelAt(f.channels, 2).statusCallback?.('SUBSCRIBED');
     await vi.advanceTimersByTimeAsync(150);
     expect(onChange).toHaveBeenCalledTimes(1);
     stop();
@@ -187,7 +200,7 @@ describe('subscribeToRealtimeChanges', () => {
       document: undefined,
     });
     await settle();
-    f.channels[0]!.statusCallback?.('SUBSCRIBED');
+    channelAt(f.channels, 0).statusCallback?.('SUBSCRIBED');
 
     win.dispatchEvent(new Event('offline'));
     win.dispatchEvent(new Event('online'));
@@ -237,7 +250,7 @@ describe('subscribeToRealtimeChanges', () => {
       document: undefined,
     });
     await settle();
-    const channel = f.channels[0]!;
+    const channel = channelAt(f.channels, 0);
     channel.statusCallback?.('CHANNEL_ERROR'); // há um timer de nova tentativa pendente
     channel.emit('transactions'); // e um aviso pendente
 
