@@ -248,7 +248,15 @@ describe('buildFoxSignals', () => {
       },
     ],
     firstNegativeMonth: null,
-    cards: [{ card: card('c1', 'Nuvem'), used: 80_000, available: 20_000, usedRatio: 0.8 } satisfies CardUsage],
+    cards: [
+      {
+        card: card('c1', 'Nuvem'),
+        used: 80_000,
+        available: 20_000,
+        usedRatio: 0.8,
+        currentInvoiceMonth: '2026-12',
+      } satisfies CardUsage,
+    ],
     categories: [],
     goals: [
       progress(goal('Viagem', 'active', '2027-06-01'), 40_000, 'behind'),

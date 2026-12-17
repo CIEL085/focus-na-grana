@@ -69,9 +69,8 @@ export function CardDetailPage() {
 }
 
 function CardDetail({ usage }: { usage: CardUsage }) {
-  const { card } = usage;
+  const { card, currentInvoiceMonth: currentMonth } = usage;
   const navigate = useNavigate();
-  const currentMonth = invoiceMonthForCard(todayISO(), card);
   const list = useInvoices(card.id);
   const current = useInvoice(card.id, currentMonth);
   const categories = useCategories({ includeArchived: true });
@@ -162,6 +161,7 @@ function CardDetail({ usage }: { usage: CardUsage }) {
               <InvoiceDetail
                 invoice={selected}
                 isCurrent={selected.month === currentMonth}
+                isOpenNow={selected.month === invoiceMonthForCard(todayISO(), card)}
                 onPay={() => {
                   setPaying(selected);
                 }}
@@ -267,7 +267,18 @@ const statusTextClass: Record<Invoice['status'], string> = {
   empty: 'text-muted',
 };
 
-function InvoiceDetail({ invoice, isCurrent, onPay }: { invoice: Invoice; isCurrent: boolean; onPay: () => void }) {
+function InvoiceDetail({
+  invoice,
+  isCurrent,
+  isOpenNow,
+  onPay,
+}: {
+  invoice: Invoice;
+  isCurrent: boolean;
+  /** É a fatura que ainda está recebendo compras hoje (pode não ser a "atual": a atual é a próxima a vencer). */
+  isOpenNow: boolean;
+  onPay: () => void;
+}) {
   const installments = invoice.transactions.filter((t) => (t.installment?.total ?? 1) > 1);
   const installmentsTotal = installments.reduce((sum, t) => sum + t.amount, 0);
   const future = invoice.status === 'open' && !isCurrent;
@@ -279,7 +290,7 @@ function InvoiceDetail({ invoice, isCurrent, onPay }: { invoice: Invoice; isCurr
           <div>
             <p className="text-muted text-sm first-letter:uppercase">
               {monthLabel(invoice.month)}
-              {isCurrent ? ' · fatura atual' : future ? ' · fatura futura' : ''}
+              {isCurrent ? ' · fatura atual' : isOpenNow ? ' · fatura aberta' : future ? ' · fatura futura' : ''}
             </p>
             <CountUp
               value={invoice.total}

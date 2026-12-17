@@ -118,6 +118,8 @@ export interface CardUsage {
   available: Cents;
   /** 0 a 1 (pode passar de 1 se estourou o limite). */
   usedRatio: number;
+  /** Mês (de fechamento) da fatura "atual" = a próxima a vencer (`currentInvoiceMonth` em `src/lib/invoices`). */
+  currentInvoiceMonth: YearMonth;
 }
 
 export interface CardsService {

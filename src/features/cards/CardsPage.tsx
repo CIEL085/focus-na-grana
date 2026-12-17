@@ -15,8 +15,7 @@ import {
   Stagger,
   StaggerItem,
 } from '@/components/ui';
-import { addMonthsToMonth, formatDate, monthLabel, todayISO } from '@/lib/dates';
-import { invoiceMonthForCard } from '@/lib/invoices';
+import { addMonthsToMonth, formatDate, monthLabel } from '@/lib/dates';
 import { formatBRL } from '@/lib/money';
 import { useCardUsage, useInvoice } from '@/services/queries';
 import type { CardUsage } from '@/services/types';
@@ -155,8 +154,7 @@ export function CardsPage() {
 }
 
 function CardSummary({ usage, onEdit, onRemove }: { usage: CardUsage; onEdit: () => void; onRemove: () => void }) {
-  const { card } = usage;
-  const currentMonth = invoiceMonthForCard(todayISO(), card);
+  const { card, currentInvoiceMonth: currentMonth } = usage;
   const current = useInvoice(card.id, currentMonth);
   const previous = useInvoice(card.id, addMonthsToMonth(currentMonth, -1));
 
@@ -232,7 +230,7 @@ function CardSummary({ usage, onEdit, onRemove }: { usage: CardUsage; onEdit: ()
 
 function CardListItem({ usage, active, onSelect }: { usage: CardUsage; active: boolean; onSelect: () => void }) {
   const { card } = usage;
-  const invoice = useInvoice(card.id, invoiceMonthForCard(todayISO(), card));
+  const invoice = useInvoice(card.id, usage.currentInvoiceMonth);
   return (
     <Card interactive className={cn('h-full', active && 'border-brand-500/60')}>
       <button

@@ -1,6 +1,7 @@
 import {
   cardUsedLimit,
   closingDateOf,
+  currentInvoiceMonth,
   dueDateOf,
   findInvoicePayment,
   invoiceMonthOfTransaction,
@@ -85,7 +86,13 @@ export function createCardsService(): CardsService {
         const state = readState();
         return state.cards.map<CardUsage>((card) => {
           const used = cardUsedLimit(card, state.transactions, state.invoicePayments, today());
-          return { card, used, available: card.limit - used, usedRatio: card.limit > 0 ? used / card.limit : 0 };
+          return {
+            card,
+            used,
+            available: card.limit - used,
+            usedRatio: card.limit > 0 ? used / card.limit : 0,
+            currentInvoiceMonth: currentInvoiceMonth(card, state.transactions, state.invoicePayments, today()),
+          };
         });
       }),
 
