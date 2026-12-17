@@ -39,10 +39,9 @@ describe('fila de importação de extrato', () => {
   });
 
   it('quem está logado só tenta de novo (error -> pending) ou confirma (ready -> confirmed)', async () => {
-    const [job] = await asUser(db, ana, (q) =>
-      rows<{ id: string }>(q, "select id from public.import_jobs where status = 'error'"),
+    const { id } = await asUser(db, ana, (q) =>
+      one<{ id: string }>(q, "select id from public.import_jobs where status = 'error'"),
     );
-    const id = job!.id;
     const set = (status: string) =>
       asUser(db, ana, (q) => q.query('update public.import_jobs set status = $2 where id = $1', [id, status]));
 
