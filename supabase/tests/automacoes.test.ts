@@ -102,7 +102,10 @@ describe('notification_settings', () => {
   });
 
   it('visitante sem login não enxerga nada nem grava', async () => {
-    expect(await asAnon(db, (q) => rows(q, 'select * from public.notification_settings'))).toEqual([]);
+    // Visitante não tem privilégio nenhum nas tabelas (revisão de segurança): nem chega na RLS.
+    expect((await sqlError(asAnon(db, (q) => rows(q, 'select * from public.notification_settings')))).code).toBe(
+      DENIED,
+    );
     const insert = asAnon(db, (q) => q.query('insert into public.notification_settings (user_id) values ($1)', [a.id]));
     expect((await sqlError(insert)).code).toBe(DENIED);
   });
@@ -129,7 +132,7 @@ describe('notifications e fox_messages (só o N8N escreve)', () => {
       ),
     );
     expect(insert.code).toBe(DENIED);
-    expect((await asUser(db, a.id, (q) => q.query('delete from public.notifications'))).affectedRows).toBe(0);
+    expect((await sqlError(asUser(db, a.id, (q) => q.query('delete from public.notifications')))).code).toBe(DENIED);
   });
 
   it('o mesmo alerta (pessoa, canal, chave) não entra duas vezes', async () => {
@@ -192,6 +195,9 @@ describe('notifications e fox_messages (só o N8N escreve)', () => {
 
 describe('import_jobs e import_rows', () => {
   let jobA: string;
+  /** O N8N só reserva job cujo arquivo existe no bucket (revisão de segurança). */
+  const putFile = (path: string, owner: string) =>
+    db.query("insert into storage.objects (bucket_id, name, owner) values ('extratos', $1, $2)", [path, owner]);
   const insertJob = (userId: string, path: string) =>
     asUser(db, userId, (q) =>
       one<{ id: string }>(q, "insert into public.import_jobs (kind, storage_path) values ('csv', $1) returning id", [
@@ -200,7 +206,11 @@ describe('import_jobs e import_rows', () => {
     );
 
   it('só nasce pendente e dentro da própria pasta', async () => {
-    jobA = (await insertJob(a.id, `${a.id}/extrato.csv`)).id;
+    jobA = (await insertJob(a.id, `${a.id}/fila-1.csv`)).id;
+    await putFile(`${a.id}/fila-1.csv`, a.id);
+    // Caminho que sairia do bucket na URL do N8N (`..`, query) é recusado pelo banco.
+    expect((await sqlError(insertJob(a.id, `${a.id}/../../rest/v1/transactions.csv`))).code).toBe('23514');
+    expect((await sqlError(insertJob(a.id, `${a.id}/x.csv?select=*`))).code).toBe('23514');
     expect((await sqlError(insertJob(a.id, `${b.id}/extrato.csv`))).code).toBe('23514');
     expect((await sqlError(insertJob(a.id, 'sem-pasta.csv'))).code).toBe('23514');
     const ready = await sqlError(
@@ -248,7 +258,7 @@ describe('import_jobs e import_rows', () => {
     const toReady = asUser(db, a.id, (q) =>
       q.query("update public.import_jobs set status = 'ready' where id = $1", [jobA]),
     );
-    expect((await sqlError(toReady)).code).toBe(DENIED);
+    expect((await sqlError(toReady)).code).toBe('P0C01');
     const newPath = asUser(db, a.id, (q) =>
       q.query('update public.import_jobs set storage_path = $2 where id = $1', [jobA, `${a.id}/z.csv`]),
     );
@@ -364,6 +374,7 @@ describe('import_jobs e import_rows', () => {
 
     it('erro de leitura: marca error, a pessoa pede nova tentativa e a fila pega de novo', async () => {
       const job = (await insertJob(a.id, `${a.id}/quebrado.csv`)).id;
+      await putFile(`${a.id}/quebrado.csv`, a.id);
       await asService(db, (q) => q.query('select * from public.n8n_claim_import_jobs(10)'));
       await asService(db, (q) =>
         q.query('select public.n8n_fail_import_job($1, $2)', [job, 'Não consegui ler este arquivo.']),
@@ -377,6 +388,11 @@ describe('import_jobs e import_rows', () => {
         rows<{ id: string }>(q, 'select * from public.n8n_claim_import_jobs(10)'),
       );
       expect(again.map((r) => r.id)).toEqual([job]);
+      // Os arquivos da fila saem do bucket para não atrapalhar os testes de Storage abaixo.
+      await db.query('delete from storage.objects where name in ($1, $2)', [
+        `${a.id}/fila-1.csv`,
+        `${a.id}/quebrado.csv`,
+      ]);
     });
   });
 });

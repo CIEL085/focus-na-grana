@@ -71,8 +71,8 @@
           "conditions": [
             {
               "id": "2a4a71cc-ddbd-40fb-adad-c2553908dd62",
-              "leftValue": "={{ $json.id }}",
-              "operator": { "type": "string", "operation": "notEmpty", "singleValue": true }
+              "leftValue": "={{ /^[0-9a-f-]{36}\\/[0-9a-z_-]{1,100}\\.(csv|ofx|txt)$/i.test($json.storage_path ?? '') }}",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
             }
           ],
           "combinator": "and"
@@ -88,7 +88,7 @@
       "position": [1000, 340],
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Configuração').first().json.supabaseUrl }}/storage/v1/object/extratos/{{ encodeURI($json.storage_path) }}",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/storage/v1/object/extratos/{{ $json.storage_path.split('/').map(encodeURIComponent).join('/') }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "supabaseApi",
         "options": {

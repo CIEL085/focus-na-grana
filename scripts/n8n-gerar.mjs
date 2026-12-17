@@ -477,11 +477,13 @@ function importacao() {
     cron(wf, '* * * * *', [0, 340]),
     config(wf, [250, 340]),
     rpc(wf, 'Reservar importações', 'n8n_claim_import_jobs', '={{ JSON.stringify({ p_limit: 5 }) }}', [500, 340]),
+    // Segunda barreira (o banco já exige o formato): só segue com caminho `<uuid>/<nome>.(csv|ofx|txt)`, sem `..`
+    // nem `?`, para a URL com a service_role nunca sair do bucket `extratos`.
     ifNode(
       wf,
       'Tem envio?',
-      '={{ $json.id }}',
-      { type: 'string', operation: 'notEmpty', singleValue: true },
+      "={{ /^[0-9a-f-]{36}\\/[0-9a-z_-]{1,100}\\.(csv|ofx|txt)$/i.test($json.storage_path ?? '') }}",
+      isTrue,
       undefined,
       [750, 340],
     ),
@@ -492,7 +494,7 @@ function importacao() {
       4.2,
       {
         method: 'GET',
-        url: `={{ ${supabaseUrl} }}/storage/v1/object/extratos/{{ encodeURI($json.storage_path) }}`,
+        url: `={{ ${supabaseUrl} }}/storage/v1/object/extratos/{{ $json.storage_path.split('/').map(encodeURIComponent).join('/') }}`,
         authentication: 'predefinedCredentialType',
         nodeCredentialType: 'supabaseApi',
         options: { timeout: 60000, response: { response: { responseFormat: 'file', outputPropertyName: 'data' } } },

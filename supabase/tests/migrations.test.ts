@@ -29,13 +29,17 @@ describe('migrations', () => {
     expect(await rows(db, 'select 1 from public.tags where user_id = $1', [id])).toHaveLength(12);
   });
 
-  it('Realtime publica as 16 tabelas da pessoa + 4 das automações (e tips não)', async () => {
+  // 16 da pessoa + 4 das automações, menos `profiles` e `notification_settings` (chave = id da pessoa; o DELETE do
+  // Realtime não passa pela RLS e vazaria esse id — revisão de segurança).
+  it('Realtime publica 18 tabelas (e não tips, profiles nem notification_settings)', async () => {
     const t = await rows<{ tablename: string }>(
       db,
       "select tablename from pg_publication_tables where pubname = 'supabase_realtime'",
     );
-    expect(t).toHaveLength(20);
+    expect(t).toHaveLength(18);
     expect(t.map((r) => r.tablename)).not.toContain('tips');
+    expect(t.map((r) => r.tablename)).not.toContain('profiles');
+    expect(t.map((r) => r.tablename)).not.toContain('notification_settings');
   });
 
   it('nenhuma função de public/private é executável por visitante; as RPCs são por quem está logado', async () => {
