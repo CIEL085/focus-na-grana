@@ -46,6 +46,27 @@ zero, use **Configurações → Dados → Restaurar dados de exemplo**. Em desen
 `/dev/ui` (componentes), além do botão
 **Cenários do Fox** para forçar cada estado do mascote.
 
+## Como rodar com Supabase (Fase 2)
+
+Sem nenhuma configuração o app roda em **modo demonstração** (dados no navegador). Com as variáveis abaixo ele usa o
+Supabase de verdade (login, dados por pessoa, RLS). Valores só em `.env.local` (nunca no Git); o modelo está em `.env.example`.
+
+**Local (Docker no WSL).** Sobe um Supabase inteiro na sua máquina:
+
+```bash
+npm run db:start:local   # sobe o Supabase no WSL (aplica as migrations na primeira vez)
+npm run db:reset:local   # recria o banco do zero (migrations + seed); CUIDADO: apaga tudo
+node scripts/with-env.mjs --local npx vite   # app apontando para o Supabase local (--local lê .env.supabase-local)
+npm run test:db          # suíte de contrato contra o Supabase local
+```
+
+O Supabase local tem Studio em http://127.0.0.1:54323 e a caixa de e-mails (confirmação de cadastro) em http://127.0.0.1:54324.
+Conta de teste do seed: `alex@exemplo.test` / `teste1234`. Se vários agentes dividem o mesmo banco, não use `db:reset:local`:
+aplique só as migrations novas com `supabase migration up --local --include-all`.
+
+**Remoto.** Preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `SUPABASE_DB_URL` no `.env.local` e use `npm run db:push`
+(aplica as migrations) e `npm run db:lint`. A chave `service_role` nunca vai para o navegador.
+
 ## Como o código está organizado
 
 - `src/features/<tela>`: uma pasta por tela (dashboard, cartões, lançamentos, projeção, metas...).
@@ -65,6 +86,7 @@ zero, use **Configurações → Dados → Restaurar dados de exemplo**. Em desen
 
 - [Planejamento](docs/PLANEJAMENTO.md)
 - [Contratos e decisões](docs/CONTRATOS.md)
+- [Banco de dados (Fase 2)](docs/fase-2/BANCO.md)
 - [Checklist da Fase 1](docs/CHECKLIST.md)
 - [Ferramentas do projeto](docs/FERRAMENTAS.md)
 

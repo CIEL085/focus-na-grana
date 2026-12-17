@@ -37,6 +37,27 @@ Complementa o `docs/PLANEJAMENTO.md`. Se algo aqui conflitar com o planejamento,
 | Fuso horário (`timezone`)        | Campo das Configurações (padrão `America/Sao_Paulo`; lista curta de fusos do Brasil). "Hoje" (`todayISO`) e "atrasado" (`effectiveStatus`) usam a data nesse fuso, calculada com `Intl.DateTimeFormat` e não com o relógio da máquina. As funções de `src/lib` recebem `today` por parâmetro; o fuso é aplicado por `setAppCalendar` (chamado a partir das Configurações em `useExternalDataSync`).                                                                                                                                                                                                                                                                                                                   |
 | Recorrência                      | Lançamento mensal gera **12 ocorrências** (as pendentes nascem pendentes); anual vale uma vez nos 12 meses. Decidido em 17/12/2026.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
+## Banco (Fase 2)
+
+Resumo; o contrato completo (tabelas, RPCs, códigos de erro, mapeamento camelCase ⇄ snake_case) está em
+[`docs/fase-2/BANCO.md`](fase-2/BANCO.md).
+
+- **Duas implementações, um contrato.** `Services` (`src/services/types.ts`) é cumprido por `src/services/mock` (demonstração,
+  `localStorage`) e por `src/services/api` (Supabase). `src/services/index.ts` escolhe pelo `VITE_DATA_SOURCE`/`isApiMode` e, no
+  modo mock, nem cria o cliente do Supabase (o app abre sem `.env.local`). A mesma suíte (`src/services/contract`) roda nas duas:
+  `npm test` (mock) e `npm run test:db` (Supabase local).
+- **O banco guarda e valida; `src/lib` calcula.** Gravações simples vão pelo REST (a RLS isola cada pessoa); operações de várias
+  linhas (parcelar, pagar fatura, transferir, importar) são RPCs atômicas. Relatórios, faturas e progresso de metas são
+  calculados com `src/lib` sobre um retrato dos dados (`loadSnapshot`, que pagina acima de 1.000 linhas), em
+  `src/services/shared/compute.ts` (o mock usa o mesmo código).
+- **Erros:** `toServiceError` (`src/services/api/errors.ts`) converte o erro do Postgres/PostgREST em `ValidationError`,
+  `ConflictError`, `NotFoundError` ou `PersistenceError` (falha de rede/servidor = "Sem conexão"), com as mesmas mensagens do mock.
+- **"Hoje" injetável:** `createApiServices({ client, today })`; as RPCs que dependem do dia recebem `p_today`.
+- **Importação regenera ids** (`md5(user_id:id)`): o `id` é chave global e o seed tem ids fixos. Só o teste traduz esses ids de
+  volta (`withSeedIds` em `src/services/api/test-support.ts`).
+- **Indexador de rentabilidade** (`Investment.yieldIndex`/`yieldRate`): os dois juntos ou nenhum; quem atualiza o valor é a
+  automação do N8N.
+
 ## Interface
 
 - **Tema:** `<html data-theme="dark|light">`. Preferência em `localStorage["fng-theme"]` = `dark | light | system`
