@@ -8,6 +8,10 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import type { AppData } from '@/types/entities';
+
+import type { Services } from '../types';
+
 type Env = Record<string, string | undefined>;
 // `process` não está nos tipos do app (só `vite/client`); este arquivo roda só em Node.
 const env: Env = (globalThis as unknown as { process?: { env: Env } }).process?.env ?? {};
@@ -39,11 +43,16 @@ export interface TestUsers {
 }
 
 /**
- * Tabelas da pessoa, dos filhos para os pais (ordem segura para apagar com FK `restrict`).
- * shortcut: lista escrita a partir do PLANEJAMENTO-FASE-2 §3.2; confira com as migrations do agente `banco`
- * (nomes) e inclua as tabelas novas (automações etc.) se elas tiverem FK para estas.
+ * Tabelas da pessoa, dos filhos para os pais (ordem segura para apagar com FK `restrict`). Conferida com as
+ * migrations (`schema_base` e `automacoes_tabelas`). `profiles` e `notification_settings` ficam (são da pessoa, não
+ * dos dados). `tips` é global e não entra.
  */
 export const USER_TABLES_CHILDREN_FIRST = [
+  'import_rows',
+  'import_jobs',
+  'notifications',
+  'fox_messages',
+  'notification_settings',
   'invoice_payments',
   'balance_adjustments',
   'transfers',
@@ -100,4 +109,76 @@ export async function wipeUserData(admin: SupabaseClient, userId: string): Promi
     const { error } = await admin.from(table).delete().eq('user_id', userId);
     if (error) throw new Error(`Falha ao limpar ${table}: ${error.message}`);
   }
+}
+
+// ------------------------------------------------------- ids do seed no Supabase
+
+/**
+ * `import_app_data` troca todo id do JSON por `md5(user_id:id)::uuid` (o `id` é chave global, e o seed do mock tem ids
+ * fixos iguais para todo mundo; ver migration `rpc_import_account`). Já a suíte de contrato escreve os ids do seed
+ * (`ACC.checking`, `CARD.nuvem`...) direto nos testes. Para os testes não saberem disso, este envelope traduz, só no
+ * teste: o que entra (argumentos) vai do id do seed para o id do banco, e o que sai (resultados, inclusive chaves de
+ * objeto como `cortePorCategoria`) faz o caminho inverso. Em produção ninguém usa isto.
+ * `data.importAppData` fica sem tradução: ele recebe o JSON com os ids antigos e é o próprio banco que os troca.
+ */
+export async function withSeedIds(services: Services, userId: string, seed: AppData): Promise<Services> {
+  const specifier = 'node:crypto'; // sem tipos do Node no app; este arquivo só roda no Node
+  const { createHash } = (await import(/* @vite-ignore */ specifier)) as {
+    createHash: (algorithm: 'md5') => { update(text: string): { digest(encoding: 'hex'): string } };
+  };
+  const dbId = (old: string): string => {
+    const h = createHash('md5').update(`${userId}:${old}`).digest('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  const tipIds = new Set(seed.tips.map((t) => t.id)); // dicas são globais: o id não muda
+  const toDb = new Map<string, string>();
+  const toSeed = new Map<string, string>();
+  const collect = (value: unknown, key?: string): void => {
+    if (Array.isArray(value))
+      value.forEach((v) => {
+        collect(v, key);
+      });
+    else if (typeof value === 'object' && value !== null) {
+      for (const [k, v] of Object.entries(value)) collect(v, k);
+    } else if (
+      typeof value === 'string' &&
+      key !== undefined &&
+      (key === 'id' || key.endsWith('Id') || key.endsWith('Ids'))
+    ) {
+      if (!tipIds.has(value) && !toDb.has(value)) {
+        const fresh = dbId(value);
+        toDb.set(value, fresh);
+        toSeed.set(fresh, value);
+      }
+    }
+  };
+  collect({ ...seed, tips: [] });
+
+  const translate = (value: unknown, map: Map<string, string>): unknown => {
+    if (typeof value === 'string') return map.get(value) ?? value;
+    if (Array.isArray(value)) return value.map((v) => translate(v, map));
+    if (typeof value === 'object' && value !== null) {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [map.get(k) ?? k, translate(v, map)]));
+    }
+    return value;
+  };
+
+  const wrap = <T extends object>(service: T, skip: readonly string[] = []): T =>
+    new Proxy(service, {
+      get(target, name, receiver) {
+        const member: unknown = Reflect.get(target, name, receiver);
+        if (typeof member !== 'function') return member;
+        return async (...args: unknown[]) => {
+          const input = skip.includes(String(name)) ? args : args.map((a) => translate(a, toDb));
+          return translate(await (member as (...a: unknown[]) => Promise<unknown>).apply(target, input), toSeed);
+        };
+      },
+    });
+
+  return Object.fromEntries(
+    Object.entries(services).map(([name, service]) => [
+      name,
+      wrap(service as object, name === 'data' ? ['importAppData'] : []),
+    ]),
+  ) as unknown as Services;
 }

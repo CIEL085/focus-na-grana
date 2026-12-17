@@ -11,16 +11,21 @@ import {
 import { ConflictError, ValidationError } from '../errors';
 import type { DataService, InvestmentsService, SettingsService, TipsService } from '../types';
 import { readState, run, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput, replaceById, withoutUndefined } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById, withoutUndefined } from '../shared/util';
 
 /** Na edição, `maturity: null` apaga o vencimento (o create continua sem aceitar null). */
 const investmentPatchSchema = investmentUpdateSchema.extend({
   maturity: investmentBaseSchema.shape.maturity.unwrap().nullable().optional(),
+  yieldIndex: investmentBaseSchema.shape.yieldIndex.unwrap().nullable().optional(),
+  yieldRate: investmentBaseSchema.shape.yieldRate.unwrap().nullable().optional(),
 });
 
 function assertMaturity(i: Investment): void {
   if (i.maturity !== undefined && i.maturity < i.date) {
     throw new ValidationError([{ path: 'maturity', message: 'O vencimento não pode ser antes da data da aplicação.' }]);
+  }
+  if ((i.yieldIndex === undefined) !== (i.yieldRate === undefined)) {
+    throw new ValidationError([{ path: 'yieldRate', message: 'Informe o indexador e o percentual juntos.' }]);
   }
 }
 
@@ -44,8 +49,11 @@ export function createInvestmentsService(): InvestmentsService {
       run(() => {
         const data = parseInput(investmentPatchSchema, patch);
         const state = readState();
-        const patched = applyPatch(findById(state.investments, id, 'Investimento'), data);
-        const next = data.maturity === null ? omitKey(patched, 'maturity') : patched;
+        let next = applyPatch(findById(state.investments, id, 'Investimento'), data);
+        // `null` apaga o campo (vencimento, indexador e percentual)
+        for (const key of ['maturity', 'yieldIndex', 'yieldRate'] as const) {
+          if (data[key] === null) next = omitKey(next, key);
+        }
         assertMaturity(next);
         writeState({ ...state, investments: replaceById(state.investments, next) });
         return next;

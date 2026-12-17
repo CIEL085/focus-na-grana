@@ -1,20 +1,13 @@
 import { addMonthsToMonth, dateInMonth, monthOf } from '@/lib/dates';
-import {
-  goalCurrentAmount,
-  goalProgress,
-  goalStatus,
-  goalTargetAmount,
-  milestonesReached,
-  monthlyNeeded,
-  newlyReachedMilestones,
-} from '@/lib/goals';
-import type { AppData, Goal, GoalContribution, IsoDate } from '@/types/entities';
+import { goalCurrentAmount, newlyReachedMilestones } from '@/lib/goals';
+import type { AppData, Goal, GoalContribution } from '@/types/entities';
 import { goalContributionInputSchema, goalInputSchema, goalUpdateSchema, type GoalInput } from '@/types/schemas';
 
 import { ConflictError, ValidationError } from '../errors';
+import { effectiveGoal as computeEffectiveGoal, goalProgressOf } from '../shared/compute';
 import type { AddContributionResult, GoalProgress, GoalsService } from '../types';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from '../shared/util';
 
 const DEFAULT_MILESTONES = [25, 50, 75, 100];
 
@@ -22,38 +15,8 @@ const byPriority = (a: Goal, b: Goal): number => a.priority - b.priority || a.na
 const normalizeMilestones = (values: readonly number[] | undefined): number[] =>
   values === undefined || values.length === 0 ? [...DEFAULT_MILESTONES] : [...new Set(values)].sort((a, b) => a - b);
 
-/**
- * Status que o app mostra: meta ativa/concluída segue o progresso (atingiu o alvo = concluída; senão ativa);
- * pausada e arquivada são decisão da pessoa e não mudam sozinhas. Usado em get, list e nas transições,
- * para todos concordarem.
- */
-function withEffectiveStatus(goal: Goal, pace: GoalProgress['pace']): Goal {
-  if (goal.status !== 'active' && goal.status !== 'done') return goal;
-  const status = pace === 'done' ? 'done' : 'active';
-  return status === goal.status ? goal : { ...goal, status };
-}
-
-const effectiveGoal = (state: AppData, goal: Goal): Goal => progressOf(state, goal).goal;
-
-function progressOf(state: AppData, goal: Goal): GoalProgress {
-  const ctx = { contributions: state.goalContributions, investments: state.investments, debts: state.debts };
-  const current = goalCurrentAmount(goal, ctx);
-  const target = goalTargetAmount(goal, state.debts);
-  const pace = goalStatus(goal, current, target, today());
-  const lastContributionDate = state.goalContributions
-    .filter((c) => c.goalId === goal.id)
-    .reduce<IsoDate | undefined>((last, c) => (last === undefined || c.date > last ? c.date : last), undefined);
-  return {
-    goal: withEffectiveStatus(goal, pace),
-    current,
-    target,
-    progress: goalProgress(current, target),
-    monthlyNeeded: monthlyNeeded(goal, current, target, today()),
-    pace,
-    milestonesReached: milestonesReached(goal.milestones, current, target),
-    ...(lastContributionDate !== undefined && { lastContributionDate }),
-  };
-}
+const effectiveGoal = (state: AppData, goal: Goal): Goal => computeEffectiveGoal(state, goal, today());
+const progressOf = (state: AppData, goal: Goal): GoalProgress => goalProgressOf(state, goal, today());
 
 /** O que as regras de negócio (schema) precisam ver de uma meta já montada. */
 function asInput(goal: Goal): GoalInput {

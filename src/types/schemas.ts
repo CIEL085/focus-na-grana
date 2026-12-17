@@ -69,6 +69,7 @@ export const investmentTypeSchema = z.enum([
   'other',
 ]);
 export const liquiditySchema = z.enum(['daily', 'd1', 'd2', 'd30', 'at_maturity']);
+export const yieldIndexSchema = z.enum(['cdi', 'selic']);
 export const goalKindSchema = z.enum(['reserve', 'trip', 'purchase', 'payoff', 'investment', 'custom']);
 export const goalFundingModeSchema = z.enum(['manual', 'monthly', 'linkedInvestments', 'linkedDebt']);
 export const goalStatusSchema = z.enum(['active', 'paused', 'done', 'archived']);
@@ -280,6 +281,11 @@ export type DebtUpdate = z.input<typeof debtUpdateSchema>;
 
 // -------------------------------------------------------------- Investment
 
+const yieldRateSchema = z
+  .number()
+  .gt(0, { error: 'O percentual deve ser maior que zero.' })
+  .max(1000, { error: 'Máximo de 1000%.' });
+
 export const investmentBaseSchema = z.object({
   name: shortText('o nome do investimento', 60),
   type: investmentTypeSchema,
@@ -290,8 +296,19 @@ export const investmentBaseSchema = z.object({
   maturity: isoDateSchema.optional(),
   liquidity: liquiditySchema,
   goal: optionalText(120).optional(),
+  yieldIndex: yieldIndexSchema.optional(),
+  yieldRate: yieldRateSchema.optional(),
 });
-export const investmentInputSchema = investmentBaseSchema;
+/** Indexador e percentual andam juntos (os dois ou nenhum), como no banco. */
+export function checkYield(i: { yieldIndex?: unknown; yieldRate?: unknown }, ctx: z.RefinementCtx): void {
+  if (i.yieldIndex !== undefined && i.yieldRate === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['yieldRate'], message: 'Informe o percentual do indexador.' });
+  }
+  if (i.yieldRate !== undefined && i.yieldIndex === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['yieldIndex'], message: 'Escolha o indexador.' });
+  }
+}
+export const investmentInputSchema = investmentBaseSchema.superRefine(checkYield);
 export const investmentUpdateSchema = investmentBaseSchema.partial();
 export type InvestmentInput = z.input<typeof investmentInputSchema>;
 export type InvestmentUpdate = z.input<typeof investmentUpdateSchema>;
@@ -527,6 +544,8 @@ const investmentEntitySchema = z.object({
   maturity: isoDateSchema.optional(),
   liquidity: liquiditySchema,
   goal: anyText.optional(),
+  yieldIndex: yieldIndexSchema.optional(),
+  yieldRate: yieldRateSchema.optional(),
 });
 
 const goalEntitySchema = z.object({

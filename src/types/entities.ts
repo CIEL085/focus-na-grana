@@ -186,6 +186,9 @@ export type InvestmentType =
 
 export type Liquidity = 'daily' | 'd1' | 'd2' | 'd30' | 'at_maturity';
 
+/** Indexador da rentabilidade automática (N8N, Etapa 7d). */
+export type YieldIndex = 'cdi' | 'selic';
+
 export interface Investment {
   id: Id;
   /** Acréscimo: nome de exibição. */
@@ -198,6 +201,10 @@ export interface Investment {
   maturity?: IsoDate | undefined;
   liquidity: Liquidity;
   goal?: string | undefined;
+  /** Fase 2: indexador que o N8N usa para atualizar `currentAmount` (ausente = atualização manual). */
+  yieldIndex?: YieldIndex | undefined;
+  /** Fase 2: % do indexador (100 = 100% do CDI). Sempre junto com `yieldIndex`. */
+  yieldRate?: number | undefined;
 }
 
 // -------------------------------------------------------------------- Metas

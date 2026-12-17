@@ -1,6 +1,6 @@
 /** Lógica pura de Investimentos (§4.7): rótulos, carteira por tipo, evolução, rentabilidade, reserva e formulário. */
 import { formatBRL, parseBRL } from '@/lib/money';
-import type { Cents, Investment, InvestmentType, IsoDate, Liquidity } from '@/types/entities';
+import type { Cents, Investment, InvestmentType, IsoDate, Liquidity, YieldIndex } from '@/types/entities';
 import { investmentInputSchema, type InvestmentInput } from '@/types/schemas';
 
 export const INVESTMENT_TYPE_LABEL: Record<InvestmentType, string> = {
@@ -27,6 +27,15 @@ export const INVESTMENT_TYPE_COLOR: Record<InvestmentType, string> = {
   pension: 'color-mix(in oklab, var(--brand-500) 50%, var(--danger))',
   other: 'var(--text-muted)',
 };
+
+export const YIELD_INDEX_LABEL: Record<YieldIndex, string> = { cdi: 'CDI', selic: 'Selic' };
+
+/** "100% do CDI", "110,5% da Selic" (rótulo do cartão do investimento). */
+export function yieldLabel(i: Pick<Investment, 'yieldIndex' | 'yieldRate'>): string | null {
+  if (i.yieldIndex === undefined || i.yieldRate === undefined) return null;
+  const rate = i.yieldRate.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  return `${rate}% ${i.yieldIndex === 'cdi' ? 'do CDI' : 'da Selic'}`;
+}
 
 export const LIQUIDITY_LABEL: Record<Liquidity, string> = {
   daily: 'Diária',
@@ -196,6 +205,10 @@ export interface InvestmentFormValues {
   maturity: string;
   liquidity: Liquidity;
   goal: string;
+  /** Vazio = atualização manual. */
+  yieldIndex: '' | YieldIndex;
+  /** Percentual do indexador em texto pt-BR (ex.: "110,5"). */
+  yieldRate: string;
 }
 
 export type InvestmentFormErrors = Partial<Record<keyof InvestmentFormValues, string>>;
@@ -213,6 +226,8 @@ export function emptyInvestmentForm(today: IsoDate): InvestmentFormValues {
     maturity: '',
     liquidity: 'daily',
     goal: '',
+    yieldIndex: '',
+    yieldRate: '',
   };
 }
 
@@ -227,6 +242,8 @@ export function investmentToFormValues(i: Investment): InvestmentFormValues {
     maturity: i.maturity ?? '',
     liquidity: i.liquidity,
     goal: i.goal ?? '',
+    yieldIndex: i.yieldIndex ?? '',
+    yieldRate: i.yieldRate === undefined ? '' : String(i.yieldRate).replace('.', ','),
   };
 }
 
@@ -243,6 +260,8 @@ export function validateInvestmentForm(
   if (values.maturity !== '' && values.maturity < values.date) {
     errors.maturity = 'O vencimento não pode ser antes da data da aplicação.';
   }
+  const rate = values.yieldRate.trim() === '' ? undefined : Number(values.yieldRate.trim().replace(',', '.'));
+  if (rate !== undefined && !Number.isFinite(rate)) errors.yieldRate = 'Informe o percentual, ex.: 100 ou 110,5.';
   const input: InvestmentInput = {
     name: values.name,
     type: values.type,
@@ -254,6 +273,8 @@ export function validateInvestmentForm(
     liquidity: values.liquidity,
     // Texto vazio (e não undefined) para a edição conseguir apagar o objetivo: o patch ignora undefined.
     goal: values.goal.trim(),
+    yieldIndex: values.yieldIndex === '' ? undefined : values.yieldIndex,
+    yieldRate: rate !== undefined && Number.isFinite(rate) ? rate : undefined,
   };
   const parsed = investmentInputSchema.safeParse(input);
   if (!parsed.success) {
