@@ -1,5 +1,6 @@
 import type { Services } from '../types';
 import { createAccountsService } from './accounts';
+import { createAutomationsService } from './automations';
 import { createCardsService } from './cards';
 import { createCategoriesService, createTagsService } from './categories';
 import { createDebtsService } from './debts';
@@ -23,7 +24,9 @@ export function createMockServices(): Services {
     settings: createSettingsService(),
     reports: createReportsService(),
     data: createDataService(),
+    automations: createAutomationsService(),
   };
 }
 
+export { resetMockAutomations } from './automations';
 export { configureMock, resetMockData, STORAGE_KEY, subscribeToExternalChanges } from './store';
