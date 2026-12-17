@@ -76,3 +76,17 @@ Coordenação definida no disparo da Leva 1:
 - Harness de testes SQL: `supabase/tests/pglite.ts` com `createTestDb()` e `asUser()` (do `banco`).
 - `import_app_data` e `data.importAppData` falham com a mesma mensagem quando a conta já tem dados.
 - A RPC que confirma a importação do extrato fica para o `sync` (Leva 2).
+
+## Publicação no n8n (17/12/2026)
+
+`npm run n8n:publicar` criou os 4 workflows na instância, todos **desativados** e com a tag `focus-na-grana`:
+
+| Workflow                               | id                 | Nós |
+| -------------------------------------- | ------------------ | --- |
+| Focus na Grana — Alertas de vencimento | `LtktziwUbiV5kSoQ` | 13  |
+| Focus na Grana — Dicas do Fox por IA   | `J5EDdyONtNHpOyhu` | 10  |
+| Focus na Grana — Importação de extrato | `1Lr27fz4hs3cOWnY` | 11  |
+| Focus na Grana — Rentabilidade         | `63652mzXB9aYDCCb` | 8   |
+
+Falta (manual, no n8n): mover para a pasta "Focus na Grana", criar as 4 credenciais com os nomes de
+`docs/fase-2/agentes/automacoes.md`, selecioná-las nos nós e ativar uma automação por vez.
