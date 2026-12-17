@@ -66,7 +66,7 @@ Fonte da verdade do escopo: `docs/PLANEJAMENTO-FASE-2.md`. Contratos gerais: `do
 | `regras`     | `feat/fase-2-regras`     | Pronto e integrado.                                                                                               |
 | `automacoes` | `feat/fase-2-automacoes` | Pronto e integrado (43 testes SQL; 4 workflows em `n8n/`, ainda não publicados).                                  |
 | `contrato`   | `feat/fase-2-contrato`   | Pronto e integrado (runner do Supabase espera o `api`).                                                           |
-| `api`        | `feat/fase-2-api`        | Em andamento.                                                                                                     |
+| `api`        | `feat/fase-2-api`        | Pronto e integrado (102 testes de contrato no Supabase local; Realtime e automações ligados no merge).            |
 | `sync`       | `feat/fase-2-sync`       | Pronto e integrado (Realtime, importação do navegador, automações, `confirm_import`). Ligações no merge do `api`. |
 
 Coordenação definida no disparo da Leva 1:

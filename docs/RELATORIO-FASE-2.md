@@ -1,7 +1,6 @@
 # Relatório da Fase 2 — Supabase + N8N
 
-> Rascunho do orquestrador. As seções marcadas com **(a completar)** dependem da Leva 2 (`api`, `sync`) e da
-> publicação (Etapa 6).
+> Escrito pelo orquestrador. Ficam em aberto só os itens da publicação (seção 7), que dependem do banco remoto.
 
 Na Fase 1 o Focus na Grana era um front completo com dados fictícios no navegador. Na Fase 2 cada pessoa entra com a
 própria conta, os dados ficam num Postgres no Supabase, protegidos por RLS, e quatro automações do N8N rodam fora do
@@ -51,15 +50,15 @@ Um orquestrador (Claude Opus 5.5) planejou, delegou, integrou e revisou. Sete ag
 escreveram o código, cada um na **sua worktree e branch**, a partir da base `feat/fase-2`. Detalhes e regras em
 `docs/fase-2/ORQUESTRACAO.md`; o relatório de cada agente em `docs/fase-2/agentes/`.
 
-| Leva | Agente       | Entregou                                                                                            |
-| ---- | ------------ | --------------------------------------------------------------------------------------------------- |
-| 1    | `banco`      | 17 tabelas, RLS, FKs compostas, triggers, 24 RPCs, catálogos, seed, testes de SQL em PGlite         |
-| 1    | `auth`       | `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, rotas protegidas, sair, excluir conta |
-| 1    | `regras`     | Mês financeiro (`monthStartDay`), fuso, patrimônio com fatura aberta, fatura atual, fim do `theme`  |
-| 1    | `automacoes` | Tabelas das automações, Storage, 10 funções `n8n_*`, 4 workflows e o script que os publica          |
-| 1    | `contrato`   | Suíte de testes de serviço que roda nas duas implementações, importação de dados, "sem conexão"     |
-| 2    | `api`        | `src/services/api/` completo, troca de implementação, indexador dos investimentos **(a completar)** |
-| 2    | `sync`       | Realtime, importar dados do navegador, telas das automações, revisão do extrato **(a completar)**   |
+| Leva | Agente       | Entregou                                                                                                                               |
+| ---- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `banco`      | 17 tabelas, RLS, FKs compostas, triggers, 24 RPCs, catálogos, seed, testes de SQL em PGlite                                            |
+| 1    | `auth`       | `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, rotas protegidas, sair, excluir conta                                    |
+| 1    | `regras`     | Mês financeiro (`monthStartDay`), fuso, patrimônio com fatura aberta, fatura atual, fim do `theme`                                     |
+| 1    | `automacoes` | Tabelas das automações, Storage, 10 funções `n8n_*`, 4 workflows e o script que os publica                                             |
+| 1    | `contrato`   | Suíte de testes de serviço que roda nas duas implementações, importação de dados, "sem conexão"                                        |
+| 2    | `api`        | `src/services/api/` completo (REST + RPCs), "hoje" injetável nas RPCs, cálculos compartilhados com o mock, indexador dos investimentos |
+| 2    | `sync`       | Realtime, oferta para importar os dados do navegador, telas das automações, revisão e confirmação do extrato (`confirm_import`)        |
 
 **Como evitar que agentes paralelos se atropelem** (o que funcionou):
 
@@ -129,32 +128,62 @@ exportadas em `n8n/` sem credenciais. A lógica dos nós Code mora em `n8n/lib/*
 | Importação de extrato | A cada minuto (polling) | Reserva os pedidos pendentes de forma atômica, baixa o arquivo do Storage, lê CSV (vários formatos de banco brasileiro) ou OFX e grava as linhas para revisão. **Nunca cria lançamento**: quem confirma é a pessoa, no app. |
 | Rentabilidade         | Dias úteis, 10h         | Busca CDI (série 12) e Selic (série 11) no Banco Central e atualiza o valor dos investimentos com indexador. Uma taxa por dia, então rodar duas vezes não rende em dobro.                                                   |
 
-**Prints:** **(a completar)** depois que as credenciais forem configuradas no N8N.
+**Prints:** entram quando as credenciais estiverem cadastradas no N8N e os workflows forem ativados (depois das migrations no remoto). Até lá, a descrição acima e os JSON em `n8n/` são a referência.
 
 ## 6. Testes
 
-| Suíte                | Onde roda                       | Situação                      |
-| -------------------- | ------------------------------- | ----------------------------- |
-| `npm test`           | mock + `src/lib` + N8N (vitest) | 676 verdes após a Leva 1      |
-| `npm run test:sql`   | PGlite (Postgres em WASM)       | 132 verdes após a Leva 1      |
-| `npm run test:db`    | Supabase local (Docker no WSL)  | **(a completar)** com o `api` |
-| Advisors do Supabase | Supabase local                  | Sem alerta                    |
+| Suíte                | Onde roda                       | Situação                                       |
+| -------------------- | ------------------------------- | ---------------------------------------------- |
+| `npm test`           | mock + `src/lib` + N8N (vitest) | 719 verdes                                     |
+| `npm run test:sql`   | PGlite (Postgres em WASM)       | 151 verdes                                     |
+| `npm run test:db`    | Supabase local (Docker no WSL)  | 108 verdes (a mesma suíte de contrato do mock) |
+| Advisors do Supabase | Supabase local, 18 migrations   | Sem alerta                                     |
+
+Também conferido no navegador, contra o Supabase local: cadastro com confirmação por e-mail (Mailpit), login, Dashboard
+com os dados do seed, compra parcelada caindo nas faturas certas, e o Realtime atualizando o Dashboard sozinho quando
+um lançamento é gravado por fora do app.
 
 O critério de pronto da Fase 2 é a **mesma suíte de serviços** passar no mock e no Supabase: mesmo comportamento, mesmos
-erros, mesmas mensagens. Ela foi escrita pelo `contrato` antes de existir a implementação Supabase.
+erros, mesmas mensagens. Ela foi escrita pelo `contrato` antes de existir a implementação Supabase, e pegou dois bugs
+reais na primeira rodada do `api`: o PostgREST devolve 500 para as exceções de validação (o erro virava "Sem conexão") e
+a ordem dos lançamentos no `exportAll`.
+
+### Revisão de segurança
+
+Um revisor independente (skill `security-audit`, somente leitura) achou uma falha **crítica** antes de qualquer coisa ir
+ao ar: o caminho do extrato aceitava `../` e `?`, e o N8N baixa o arquivo com a `service_role`. Com uma conta qualquer
+dava para fazer o workflow ler os lançamentos de todo mundo e devolvê-los como linhas do próprio extrato. A correção
+(`20261217500000_seguranca_revisao.sql` + barreira no workflow) fecha o formato do caminho, só reserva arquivo que
+existe, limita a fila a 3 extratos, controla as transições de status, tira todo privilégio do visitante e deixa
+alertas, dicas e linhas do extrato só para o N8N. Cada achado corrigido tem teste em `supabase/tests/seguranca.test.ts`.
+
+Um efeito colateral virou lição: tirar `profiles` da publicação do Realtime (o DELETE não passa pela RLS e leva o id)
+fez o canal inteiro cair em silêncio, porque o front ainda assinava a tabela. Os testes unitários usavam um cliente
+falso e não viram; o teste no navegador viu.
 
 ## 7. Publicação
 
-**(a completar):** migrations no projeto remoto, configuração de login no painel, deploy na Vercel e domínio.
+Falta, e depende da conexão com o banco remoto (Session pooler):
+
+1. `npm run db:push` das 18 migrations no projeto `bussltozdttwsxjbdmkt` e advisors sem alerta.
+2. Painel do Supabase → Authentication: Site URL e Redirect URLs com o domínio da Vercel, confirmação de e-mail
+   ligada e senha mínima de 8.
+3. Projeto na Vercel com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (só essas; a `service_role` nunca vai para o
+   front).
+4. Credenciais no N8N e ativação dos workflows.
 
 ## 8. O que ficou pendente
 
-**(a completar).** Já conhecido:
-
-- Os workflows nunca foram abertos no editor do N8N; algum parâmetro de nó pode precisar de ajuste.
+- Os workflows nunca rodaram de verdade no N8N (só os testes da lógica e a simulação no banco local).
 - Rentabilidade não recupera dias úteis em que o N8N ficou parado.
-- Excluir a conta apaga as linhas, mas os arquivos de extrato no Storage precisam ser apagados pelo front antes.
+- Telegram: o chat informado não é verificado. Vincular por código de uso único.
+- `import_app_data` gera os ids novos de forma previsível (`md5(user_id:id)`); usar um sal aleatório.
+- `yield_updated_at` pode ser alterado pela pessoa; deveria ser só do N8N.
+- `import_app_data` não importa o indexador dos investimentos (o JSON da Fase 1 não tem o campo).
+- Relatórios e faturas leem o retrato inteiro a cada chamada; serve para alguns milhares de lançamentos por pessoa.
+- Bundle principal acima de 500 kB (supabase-js); carregar sob demanda.
 - Grade de Fixas, série diária da carteira e metas ainda usam o mês de calendário (só difere com início ≠ dia 1).
+- Avisos de higiene do `supabase db lint` (marcadores IMMUTABLE/STABLE e variáveis sem uso nas funções).
 - Login com Google.
 
 ## 9. Roteiro de apresentação (10 minutos)
