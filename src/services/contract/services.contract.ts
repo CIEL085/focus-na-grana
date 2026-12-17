@@ -622,6 +622,20 @@ describe('correções: investimentos, categorias, metas e projeção', () => {
     expect('maturity' in (await svc.investments.get(created.id))).toBe(false);
   });
 
+  it('indexador de rentabilidade: grava com o percentual, apaga com null e recusa metade', async () => {
+    const created = await svc.investments.create({ ...investment, yieldIndex: 'cdi', yieldRate: 110.5 });
+    expect(created).toMatchObject({ yieldIndex: 'cdi', yieldRate: 110.5 });
+    expect(await svc.investments.get(created.id)).toMatchObject({ yieldIndex: 'cdi', yieldRate: 110.5 });
+    const error = await svc.investments.update(created.id, { yieldRate: null }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).issues[0]?.path).toBe('yieldRate');
+    const cleared = await svc.investments.update(created.id, { yieldIndex: null, yieldRate: null });
+    expect('yieldIndex' in cleared || 'yieldRate' in cleared).toBe(false);
+    await expect(svc.investments.create({ ...investment, yieldIndex: 'selic' })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+  });
+
   it('vencimento antes da data da aplicação é recusado no create e no update', async () => {
     await expect(svc.investments.create({ ...investment, maturity: '2026-01-01' })).rejects.toBeInstanceOf(
       ValidationError,

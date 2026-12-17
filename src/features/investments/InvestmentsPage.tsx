@@ -58,6 +58,7 @@ import {
   reservePhrase,
   roundReserveMonths,
   returnOf,
+  yieldLabel,
   type EvolutionPoint,
   type Totals,
   type TypeSlice,
@@ -470,6 +471,7 @@ function AssetCard({
               <CalendarClock aria-hidden className="size-3" /> Vence {formatDate(i.maturity)}
             </Badge>
           ) : null}
+          {yieldLabel(i) ? <Badge tone="info">Rende {yieldLabel(i)}</Badge> : null}
           {i.goal ? <Badge tone="info">{i.goal}</Badge> : null}
         </div>
         <p className="text-muted text-xs">Aplicado em {formatDate(i.date)}</p>

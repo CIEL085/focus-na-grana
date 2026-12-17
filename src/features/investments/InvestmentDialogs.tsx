@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Controller, useForm, type FieldErrors, type Resolver } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldErrors, type Resolver } from 'react-hook-form';
 
 import {
   Button,
@@ -26,13 +26,14 @@ import { formatBRL } from '@/lib/money';
 import { ValidationError } from '@/services/errors';
 import { useCreateInvestment, useRemoveInvestment, useUpdateInvestment } from '@/services/queries';
 import { useMascot } from '@/stores/mascot';
-import type { Investment, InvestmentType, Liquidity } from '@/types/entities';
+import type { Investment, InvestmentType, Liquidity, YieldIndex } from '@/types/entities';
 
 import {
   emptyInvestmentForm,
   INVESTMENT_TYPE_LABEL,
   investmentToFormValues,
   LIQUIDITY_LABEL,
+  YIELD_INDEX_LABEL,
   validateInvestmentForm,
   type InvestmentFormValues,
 } from './investments-view';
@@ -89,6 +90,7 @@ function InvestmentForm({ investment, onSaved }: { investment: Investment | unde
     setError,
     formState: { errors },
   } = useForm<InvestmentFormValues>({ defaultValues: defaults, resolver });
+  const yieldIndex = useWatch({ control, name: 'yieldIndex' });
 
   async function onSubmit(form: InvestmentFormValues) {
     const result = validateInvestmentForm(form);
@@ -98,7 +100,10 @@ function InvestmentForm({ investment, onSaved }: { investment: Investment | unde
       if (investment) {
         // null apaga o vencimento na edição (o patch ignora undefined).
         const maturity = form.maturity === '' ? null : form.maturity;
-        await update.mutateAsync({ id: investment.id, patch: { ...result.input, maturity } });
+        // Idem para o indexador: sem ele, o investimento volta a ser atualizado à mão.
+        const yieldIndex = result.input.yieldIndex ?? null;
+        const yieldRate = result.input.yieldRate ?? null;
+        await update.mutateAsync({ id: investment.id, patch: { ...result.input, maturity, yieldIndex, yieldRate } });
         toast({ tone: 'success', title: 'Investimento atualizado', description: form.name });
       } else {
         await create.mutateAsync(result.input);
@@ -181,6 +186,48 @@ function InvestmentForm({ investment, onSaved }: { investment: Investment | unde
           {select<Liquidity>('liquidity', LIQUIDITY_LABEL)}
         </FormField>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Rende junto com" description="Deixe em branco para atualizar o valor atual à mão.">
+          <Controller
+            control={control}
+            name="yieldIndex"
+            render={({ field }) => (
+              <Select
+                value={field.value === '' ? 'none' : field.value}
+                onValueChange={(v) => {
+                  field.onChange(v === 'none' ? '' : v);
+                }}
+              >
+                <SelectTrigger onBlur={field.onBlur}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Nenhum (manual)</SelectItem>
+                  {(Object.keys(YIELD_INDEX_LABEL) as YieldIndex[]).map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {YIELD_INDEX_LABEL[key]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </FormField>
+        {yieldIndex !== '' ? (
+          <FormField
+            label={`Rende quanto do ${YIELD_INDEX_LABEL[yieldIndex]}?`}
+            error={errors.yieldRate?.message ?? errors.yieldIndex?.message}
+          >
+            <Input inputMode="decimal" trailing="%" placeholder="100" className="tabular" {...register('yieldRate')} />
+          </FormField>
+        ) : null}
+      </div>
+      {yieldIndex !== '' ? (
+        <p className="text-muted -mt-2 text-xs">
+          O valor atual é atualizado sozinho nos dias úteis, mas só se a automação de rentabilidade (N8N) estiver ligada
+          no seu servidor. Sem ela, o valor fica como você digitou.
+        </p>
+      ) : null}
       <FormField label="Objetivo" error={errors.goal?.message}>
         <Input autoComplete="off" placeholder="Ex.: aposentadoria, viagem" maxLength={120} {...register('goal')} />
       </FormField>

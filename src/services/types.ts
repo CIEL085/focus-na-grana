@@ -35,6 +35,7 @@ import type {
   TransactionStatus,
   Transfer,
   YearMonth,
+  YieldIndex,
 } from '@/types/entities';
 import type {
   AccountInput,
@@ -230,8 +231,15 @@ export interface DebtsService {
 
 // ------------------------------------------------------------ investimentos
 
-/** Edição de investimento: `maturity: null` apaga o vencimento (o patch ignora `undefined`). */
-export type InvestmentPatch = Omit<InvestmentUpdate, 'maturity'> & { maturity?: IsoDate | null | undefined };
+/**
+ * Edição de investimento: `null` apaga o vencimento e o indexador (o patch ignora `undefined`).
+ * `yieldIndex` e `yieldRate` andam juntos: ou os dois preenchidos, ou os dois `null`.
+ */
+export type InvestmentPatch = Omit<InvestmentUpdate, 'maturity' | 'yieldIndex' | 'yieldRate'> & {
+  maturity?: IsoDate | null | undefined;
+  yieldIndex?: YieldIndex | null | undefined;
+  yieldRate?: number | null | undefined;
+};
 
 export interface InvestmentsService {
   list(): Promise<Investment[]>;
