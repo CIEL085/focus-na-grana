@@ -308,6 +308,12 @@ export interface SettingsService {
 export interface DataService {
   /** Cópia completa dos dados da pessoa (para exportar em JSON). */
   exportAll(): Promise<AppData>;
+  /**
+   * Grava um `AppData` inteiro de uma vez (importar os dados do navegador). Valida com os schemas
+   * (`ValidationError`) e só aceita conta vazia: se já houver contas, cartões ou lançamentos, lança
+   * `ConflictError`. Tudo ou nada.
+   */
+  importAppData(data: AppData): Promise<void>;
 }
 
 // ---------------------------------------------------------------- relatórios
