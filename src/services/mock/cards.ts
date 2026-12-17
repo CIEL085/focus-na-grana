@@ -1,43 +1,16 @@
-import {
-  cardUsedLimit,
-  closingDateOf,
-  currentInvoiceMonth,
-  dueDateOf,
-  findInvoicePayment,
-  invoiceMonthOfTransaction,
-  invoiceStatus,
-  invoiceTotal,
-  invoiceTransactions,
-  isCreditTransaction,
-  restampForNewRule,
-  withNewCardRule,
-} from '@/lib/invoices';
+import { restampForNewRule, withNewCardRule } from '@/lib/invoices';
 import { formatBRL } from '@/lib/money';
 import type { AppData, Card, InvoicePayment, YearMonth } from '@/types/entities';
 import { cardInputSchema, cardUpdateSchema, payInvoiceInputSchema } from '@/types/schemas';
 
 import { ConflictError, ValidationError } from '../errors';
+import { buildInvoice as computeInvoice, cardUsage, listInvoices } from '../shared/compute';
 import type { CardsService, CardUsage, Invoice } from '../types';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, assertMonth, findById, newId, parseInput, replaceById } from './util';
+import { applyPatch, assertMonth, findById, newId, parseInput, replaceById } from '../shared/util';
 
-function buildInvoice(state: AppData, card: Card, month: YearMonth): Invoice {
-  const transactions = invoiceTransactions(card, month, state.transactions).sort(
-    (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
-  );
-  const payment = findInvoicePayment(card.id, month, state.invoicePayments);
-  const total = invoiceTotal(card, month, state.transactions);
-  return {
-    cardId: card.id,
-    month,
-    closingDate: closingDateOf(card, month),
-    dueDate: dueDateOf(card, month),
-    status: invoiceStatus(card, month, state.invoicePayments, today(), total),
-    total,
-    transactions,
-    payment,
-  };
-}
+const buildInvoice = (state: AppData, card: Card, month: YearMonth): Invoice =>
+  computeInvoice(state, card, month, today());
 
 export function createCardsService(): CardsService {
   return {
@@ -84,16 +57,7 @@ export function createCardsService(): CardsService {
     listWithUsage: () =>
       run(() => {
         const state = readState();
-        return state.cards.map<CardUsage>((card) => {
-          const used = cardUsedLimit(card, state.transactions, state.invoicePayments, today());
-          return {
-            card,
-            used,
-            available: card.limit - used,
-            usedRatio: card.limit > 0 ? used / card.limit : 0,
-            currentInvoiceMonth: currentInvoiceMonth(card, state.transactions, state.invoicePayments, today()),
-          };
-        });
+        return state.cards.map<CardUsage>((card) => cardUsage(state, card, today()));
       }),
 
     getInvoice: (cardId, month) =>
@@ -106,12 +70,7 @@ export function createCardsService(): CardsService {
     listInvoices: (cardId) =>
       run(() => {
         const state = readState();
-        const card = findById(state.cards, cardId, 'Cartão');
-        const months = new Set<YearMonth>();
-        for (const tx of state.transactions) {
-          if (tx.cardId === card.id && isCreditTransaction(tx)) months.add(invoiceMonthOfTransaction(tx, card));
-        }
-        return [...months].sort().map((month) => buildInvoice(state, card, month));
+        return listInvoices(state, findById(state.cards, cardId, 'Cartão'), today());
       }),
 
     payInvoice: (input) =>

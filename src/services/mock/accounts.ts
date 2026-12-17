@@ -10,7 +10,7 @@ import {
 import { ConflictError, ValidationError } from '../errors';
 import type { AccountsService, AccountWithBalance, ListOptions } from '../types';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, parseInput, replaceById } from '../shared/util';
 
 const visible = (accounts: readonly Account[], options?: ListOptions): Account[] =>
   accounts.filter((a) => options?.includeArchived === true || !a.archived);

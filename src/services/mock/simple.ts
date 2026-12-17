@@ -11,7 +11,7 @@ import {
 import { ConflictError, ValidationError } from '../errors';
 import type { DataService, InvestmentsService, SettingsService, TipsService } from '../types';
 import { readState, run, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput, replaceById, withoutUndefined } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById, withoutUndefined } from '../shared/util';
 
 /** Na edição, `maturity: null` apaga o vencimento (o create continua sem aceitar null). */
 const investmentPatchSchema = investmentUpdateSchema.extend({

@@ -6,7 +6,7 @@ import { ConflictError, ValidationError } from '../errors';
 import type { DebtsService, PayInstallmentResult } from '../types';
 import { markTransactionPaid, viewTransaction } from './ledger';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from '../shared/util';
 
 /** Quantos meses de uma dívida recorrente (sem fim) ficam lançados adiante. */
 const RECURRING_HORIZON_MONTHS = 12;
