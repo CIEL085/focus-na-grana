@@ -1,7 +1,7 @@
 /** Lógica pura de Configurações: perfil, exportação dos dados e a confirmação forte do "restaurar". */
 import type { ReducedMotionPreference } from '@/stores/ui-preferences';
 import type { AppData, IsoDate, Settings, ThemePreference } from '@/types/entities';
-import type { TIME_ZONES} from '@/types/schemas';
+import type { TIME_ZONES } from '@/types/schemas';
 import { settingsUpdateSchema, type SettingsUpdate } from '@/types/schemas';
 
 export interface ProfileFormValues {
