@@ -14,7 +14,10 @@ function fakeClient(initialUser: string | null = 'user-1') {
   class FakeChannel {
     bindings: Binding[] = [];
     statusCallback: ((status: string) => void) | undefined;
-    constructor(readonly name: string) {}
+    name: string;
+    constructor(name: string) {
+      this.name = name;
+    }
     on(_type: 'postgres_changes', filter: Binding['filter'], callback: () => void) {
       this.bindings.push({ filter, callback });
       return this;
