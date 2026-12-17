@@ -70,7 +70,7 @@ export function AccountSection() {
 }
 
 function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const inputId = useId();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,7 +81,14 @@ function DeleteAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     if (!confirmed) return;
     setBusy(true);
     setError(null);
-    const { error: rpcError } = await getSupabase().rpc('delete_account');
+    const supabase = getSupabase();
+    // Os extratos ficam no Storage, fora do alcance do `delete from auth.users`: apaga a pasta antes (LGPD).
+    if (user) {
+      const folder = supabase.storage.from('extratos');
+      const { data: files } = await folder.list(user.id, { limit: 1000 });
+      if (files?.length) await folder.remove(files.map((f) => `${user.id}/${f.name}`));
+    }
+    const { error: rpcError } = await supabase.rpc('delete_account');
     if (rpcError) {
       setBusy(false);
       setError('Não deu para excluir agora. Sua conta continua como estava; tente de novo em instantes.');
