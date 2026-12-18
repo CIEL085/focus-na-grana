@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { todayISO } from '@/lib/dates';
 import type { ProjectionScenario } from '@/lib/projection';
-import type { IsoDate, YearMonth } from '@/types/entities';
+import type { AppData, IsoDate, YearMonth } from '@/types/entities';
 import type { SettingsUpdate } from '@/types/schemas';
 
 import { services } from '../index';
@@ -32,13 +32,24 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: SettingsUpdate) => services.settings.update(patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.settings.all }),
+    // Dia de início do mês e fuso mudam resumo, projeção, atrasos e o "hoje" de tudo: recarrega todas as consultas.
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
 
 /** Cópia completa dos dados para exportar (sob demanda: só busca quando a pessoa pede). */
 export function useExportData() {
   return useMutation({ mutationFn: () => services.data.exportAll() });
+}
+
+/** Importa os dados de um `AppData` (ex.: os do navegador) para a conta. Só funciona numa conta vazia. */
+export function useImportAppData() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: AppData) => services.data.importAppData(data),
+    // Muda tudo (contas, lançamentos, metas...): invalida o cache inteiro.
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
 }
 
 /**

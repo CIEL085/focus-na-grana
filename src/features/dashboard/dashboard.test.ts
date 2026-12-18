@@ -143,8 +143,8 @@ describe('dashboard-view', () => {
   it('monta a entrada do score', () => {
     const card = { id: 'c', limit: 1_000 } as Card;
     const usage: CardUsage[] = [
-      { card, used: 300, available: 700, usedRatio: 0.3 },
-      { card, used: -50, available: 1_050, usedRatio: 0 },
+      { card, used: 300, available: 700, usedRatio: 0.3, currentInvoiceMonth: '2026-12' },
+      { card, used: -50, available: 1_050, usedRatio: 0, currentInvoiceMonth: '2026-12' },
     ];
     expect(
       scoreInputFrom({

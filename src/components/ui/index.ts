@@ -6,6 +6,7 @@ export { cn } from './cn';
 export { springs, easeOut, durations, staggerContainer, staggerItem } from './motion';
 export { usePressableClasses, usePopoverEnterClasses } from './use-motion-classes';
 export { useControllableState } from './use-controllable-state';
+export { useOnlineStatus } from './use-online-status';
 
 export { ThemeProvider } from './ThemeProvider';
 export {

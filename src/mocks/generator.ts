@@ -87,7 +87,6 @@ function buildCards(): Card[] {
       limit: 1_200_000,
       closingDay: 25,
       dueDay: 5,
-      theme: 'black',
       texture: 'carbon',
     },
     {
@@ -99,7 +98,6 @@ function buildCards(): Card[] {
       limit: 800_000,
       closingDay: 5,
       dueDay: 12,
-      theme: 'silver',
       texture: 'brushed-metal',
     },
     {
@@ -111,7 +109,6 @@ function buildCards(): Card[] {
       limit: 300_000,
       closingDay: 15,
       dueDay: 22,
-      theme: 'green',
       texture: 'gradient-forest',
     },
     {
@@ -123,7 +120,6 @@ function buildCards(): Card[] {
       limit: 500_000,
       closingDay: 28,
       dueDay: 10,
-      theme: 'orange',
       texture: 'focus-orange',
     },
   ];
@@ -1031,6 +1027,7 @@ export function generateMockData(options: GenerateOptions = {}): AppData {
       mascotEnabled: true,
       tipsFrequency: 'normal',
       displayName: 'Alex Exemplo',
+      timezone: 'America/Sao_Paulo',
     },
     transfers,
     balanceAdjustments,

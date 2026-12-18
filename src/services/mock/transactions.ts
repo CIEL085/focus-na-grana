@@ -1,4 +1,3 @@
-import { monthOf } from '@/lib/dates';
 import { findInvoicePayment, invoiceMonthForCard, withInvoiceMonth } from '@/lib/invoices';
 import { formatBRL, splitInstallments } from '@/lib/money';
 import type { AppData, Transaction } from '@/types/entities';
@@ -10,7 +9,8 @@ import {
 } from '@/types/schemas';
 
 import { ConflictError, ValidationError } from '../errors';
-import type { TransactionFilters, TransactionsService } from '../types';
+import { listTransactions } from '../shared/compute';
+import type { TransactionsService } from '../types';
 import {
   isInPaidInvoice,
   markTransactionPaid,
@@ -19,50 +19,7 @@ import {
   viewTransaction,
 } from './ledger';
 import { readState, run, today, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput } from './util';
-
-const asArray = <T>(value: T | readonly T[] | undefined): readonly T[] | undefined =>
-  value === undefined ? undefined : Array.isArray(value) ? (value as readonly T[]) : [value as T];
-
-/** Minúsculas e sem acento, para busca. */
-const normalize = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
-function matches(tx: Transaction, filters: TransactionFilters, tagNames: ReadonlyMap<string, string>): boolean {
-  const { month, from, to, minAmount, maxAmount } = filters;
-  if (month !== undefined && monthOf(tx.date) !== month) return false;
-  if (from !== undefined && tx.date < from) return false;
-  if (to !== undefined && tx.date > to) return false;
-  if (minAmount !== undefined && tx.amount < minAmount) return false;
-  if (maxAmount !== undefined && tx.amount > maxAmount) return false;
-  if (
-    filters.categoryIds !== undefined &&
-    filters.categoryIds.length > 0 &&
-    !filters.categoryIds.includes(tx.categoryId)
-  )
-    return false;
-  if (filters.tagIds !== undefined && filters.tagIds.length > 0 && !filters.tagIds.some((id) => tx.tagIds.includes(id)))
-    return false;
-  if (filters.cardId !== undefined && tx.cardId !== filters.cardId) return false;
-  if (filters.accountId !== undefined && tx.accountId !== filters.accountId) return false;
-  if (filters.purchaseId !== undefined && tx.purchaseId !== filters.purchaseId) return false;
-  if (filters.debtId !== undefined && tx.debtId !== filters.debtId) return false;
-  const kinds = asArray(filters.kind);
-  if (kinds && !kinds.includes(tx.kind)) return false;
-  const statuses = asArray(filters.status);
-  if (statuses && !statuses.includes(tx.status)) return false;
-  const methods = asArray(filters.paymentMethod);
-  if (methods && !methods.includes(tx.paymentMethod)) return false;
-  const text = filters.text === undefined ? '' : normalize(filters.text.trim());
-  if (text !== '') {
-    const haystack = normalize([tx.description, ...tx.tagIds.map((id) => tagNames.get(id) ?? '')].join(' '));
-    if (!haystack.includes(text)) return false;
-  }
-  return true;
-}
+import { applyPatch, findById, newId, omitKey, parseInput } from '../shared/util';
 
 /** O que a regra de negócio (schema) precisa ver de um lançamento já existente. */
 function asInput(tx: Transaction): TransactionInput {
@@ -189,12 +146,7 @@ export function createTransactionsService(): TransactionsService {
   return {
     list: (filters = {}) =>
       run(() => {
-        const state = readState();
-        const tagNames = new Map(state.tags.map((t) => [t.id, t.name]));
-        return state.transactions
-          .map((t) => viewTransaction(state, t))
-          .filter((tx) => matches(tx, filters, tagNames))
-          .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+        return listTransactions(readState(), filters, today());
       }),
 
     get: (id) =>

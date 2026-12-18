@@ -3,12 +3,15 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router';
 
 import { cn, usePressableClasses } from '@/components/ui';
+import { LocalImportOffer } from '@/features/import-local/LocalImportOffer';
+import { isApiMode } from '@/services/config';
 import { useReducedMotionEffective, useUiPreferences } from '@/stores/ui-preferences';
 
 import { AmbientGradient } from './AmbientGradient';
 import { CommandPalette } from './CommandPalette';
 import { FoxSlot } from './FoxSlot';
 import { MobileNav } from './MobileNav';
+import { OfflineBanner } from './OfflineBanner';
 import { matchesNavItem, navItems } from './nav-items';
 import { PageTransition } from './PageTransition';
 import { QuickAddDialog } from './QuickAddDialog';
@@ -123,6 +126,7 @@ export function RootLayout() {
             setQuickAddOpen(true);
           }}
         />
+        <OfflineBanner />
         <main id="conteudo" tabIndex={-1} className="relative isolate flex-1 outline-none">
           <AmbientGradient />
           <div
@@ -155,6 +159,7 @@ export function RootLayout() {
       </button>
 
       <FoxSlot />
+      {isApiMode ? <LocalImportOffer /> : null}
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
       <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
     </div>

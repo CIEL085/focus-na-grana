@@ -4,7 +4,7 @@ import { categoryInputSchema, categoryUpdateSchema, tagInputSchema, tagUpdateSch
 import { ConflictError, ValidationError } from '../errors';
 import type { CategoriesService, TagsService } from '../types';
 import { readState, run, writeState } from './store';
-import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from './util';
+import { applyPatch, findById, newId, omitKey, parseInput, replaceById } from '../shared/util';
 
 const byOrder = (a: Category, b: Category): number => a.order - b.order || a.name.localeCompare(b.name, 'pt-BR');
 

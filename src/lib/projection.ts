@@ -12,6 +12,10 @@
  * - aportes mensais previstos das metas `monthly` ativas, até o mês do prazo e só até completar o alvo;
  * - cenário opcional (simulador): corte % por categoria nos variáveis, renda extra e aporte extra mensais.
  * Lançamentos de contas fora da carteira não entram (a projeção parte da carteira).
+ *
+ * Mês financeiro: com `startDay` (`Settings.monthStartDay`) diferente de 1, cada ponto da projeção é um mês financeiro
+ * (ver `financialMonthOf`): o ponto "2026-12" com início no dia 5 cobre 05/12 a 04/01, e o primeiro ponto é o mês
+ * financeiro em que `today` cai. Com `startDay` 1 nada muda.
  */
 import type {
   Account,
@@ -30,11 +34,13 @@ import { walletTotal } from './balances';
 import {
   addDaysISO,
   addMonthsToMonth,
-  dateInMonth,
-  daysInMonth,
+  dateInFinancialMonth,
+  daysInFinancialMonth,
   differenceInCalendarMonths,
   differenceInDays,
-  monthOf,
+  financialMonthEnd,
+  financialMonthOf,
+  financialMonthStart,
 } from './dates';
 import { goalCurrentAmount } from './goals';
 import {
@@ -94,8 +100,9 @@ export function variableAverageByCategory(
   transactions: readonly Transaction[],
   beforeMonth: YearMonth,
   months = VARIABLE_AVERAGE_MONTHS,
+  startDay = 1,
 ): Map<string, Cents> {
-  return variableAverage(transactions, beforeMonth, months, (tx) => tx.categoryId);
+  return variableAverage(transactions, beforeMonth, months, (tx) => tx.categoryId, startDay);
 }
 
 function variableAverage(
@@ -103,12 +110,13 @@ function variableAverage(
   beforeMonth: YearMonth,
   months: number,
   keyOf: (tx: Transaction) => string,
+  startDay: number,
 ): Map<string, Cents> {
   const from = addMonthsToMonth(beforeMonth, -months);
   const sums = new Map<string, Cents>();
   for (const tx of transactions) {
     if (tx.kind !== 'variable' || (tx.installment?.total ?? 1) > 1 || tx.recurrence) continue;
-    const m = monthOf(tx.date);
+    const m = financialMonthOf(tx.date, startDay);
     if (m < from || m >= beforeMonth) continue;
     const key = keyOf(tx);
     sums.set(key, (sums.get(key) ?? 0) + tx.amount);
@@ -117,14 +125,14 @@ function variableAverage(
 }
 
 /** Mês do vencimento da fatura em que cai uma compra feita em `date` no cartão. */
-const creditDueMonth = (card: Card, date: IsoDate): YearMonth =>
-  monthOf(dueDateOf(card, invoiceMonthForCard(date, card)));
+const creditDueMonth = (card: Card, date: IsoDate, startDay: number): YearMonth =>
+  financialMonthOf(dueDateOf(card, invoiceMonthForCard(date, card)), startDay);
 
 /** Mês em que a despesa pesa no caixa: crédito no vencimento da fatura, o resto na data do lançamento. */
-function cashMonth(tx: Transaction, cards: CardMap): YearMonth | null {
-  if (!isCreditTransaction(tx)) return monthOf(tx.date);
+function cashMonth(tx: Transaction, cards: CardMap, startDay: number): YearMonth | null {
+  if (!isCreditTransaction(tx)) return financialMonthOf(tx.date, startDay);
   const card = cards.get(tx.cardId ?? '');
-  return card ? monthOf(dueDateOf(card, invoiceMonthOfTransaction(tx, card))) : null;
+  return card ? financialMonthOf(dueDateOf(card, invoiceMonthOfTransaction(tx, card)), startDay) : null;
 }
 
 /**
@@ -134,13 +142,14 @@ function cashMonth(tx: Transaction, cards: CardMap): YearMonth | null {
 export function expenseTotalsByCategory(
   data: Pick<AppData, 'transactions' | 'cards'>,
   months: readonly YearMonth[],
+  startDay = 1,
 ): Map<string, Cents[]> {
   const index = new Map(months.map((m, i) => [m, i]));
   const cards = new Map(data.cards.map((c) => [c.id, c]));
   const totals = new Map<string, Cents[]>();
   for (const tx of data.transactions) {
     if (tx.kind === 'income') continue;
-    const m = cashMonth(tx, cards);
+    const m = cashMonth(tx, cards, startDay);
     const i = m === null ? undefined : index.get(m);
     if (i === undefined) continue;
     const row = totals.get(tx.categoryId) ?? months.map(() => 0);
@@ -152,10 +161,12 @@ export function expenseTotalsByCategory(
 
 export function projectBalance(
   data: ProjectionData,
-  options: { today: IsoDate; months: number; scenario?: ProjectionScenario | undefined },
+  options: { today: IsoDate; months: number; scenario?: ProjectionScenario | undefined; startDay?: number | undefined },
 ): ProjectionResult {
   const { today, scenario } = options;
-  const startMonth = monthOf(today);
+  const startDay = options.startDay ?? 1;
+  const monthOfDate = (iso: IsoDate): YearMonth => financialMonthOf(iso, startDay);
+  const startMonth = monthOfDate(today);
   const count = Math.max(1, Math.trunc(options.months));
   const months = Array.from({ length: count }, (_, i) => addMonthsToMonth(startMonth, i));
   const lastMonth = months[months.length - 1] ?? startMonth;
@@ -174,7 +185,7 @@ export function projectBalance(
   // 1. Lançados e não pagos fora do crédito. Despesa atrasada ainda vai sair: entra no mês atual.
   for (const tx of data.transactions) {
     if (tx.status === 'paid' || isCreditTransaction(tx) || outsideWallet(tx)) continue;
-    const m = monthOf(tx.date);
+    const m = monthOfDate(tx.date);
     if (tx.kind === 'income') {
       if (m >= startMonth) add(income, m, tx.amount);
     } else {
@@ -196,7 +207,7 @@ export function projectBalance(
   }
   for (const { card, month, total } of invoices.values()) {
     if (findInvoicePayment(card.id, month, data.invoicePayments)) continue;
-    add(expenses, monthOf(dueDateOf(card, month)), total);
+    add(expenses, monthOfDate(dueDateOf(card, month)), total);
   }
 
   // 3. Recorrências: repete os lançamentos do último mês da série nos meses seguintes. Dois lançamentos com o
@@ -206,12 +217,12 @@ export function projectBalance(
     if (!tx.recurrence || tx.debtId !== undefined || outsideWallet(tx)) continue;
     const key = `${tx.kind}|${tx.categoryId}|${tx.description.trim().toLowerCase()}`;
     const latest = series.get(key);
-    const latestMonth = latest?.[0] ? monthOf(latest[0].date) : '';
-    if (!latest || monthOf(tx.date) > latestMonth) series.set(key, [tx]);
-    else if (monthOf(tx.date) === latestMonth) latest.push(tx);
+    const latestMonth = latest?.[0] ? monthOfDate(latest[0].date) : '';
+    if (!latest || monthOfDate(tx.date) > latestMonth) series.set(key, [tx]);
+    else if (monthOfDate(tx.date) === latestMonth) latest.push(tx);
   }
   for (const tx of [...series.values()].flat()) {
-    const last = monthOf(tx.date);
+    const last = monthOfDate(tx.date);
     const yearly = tx.recurrence?.frequency === 'yearly';
     // Série sem lançamento há mais de um ciclo (desde antes do mês passado; na anual, do ano passado): parou.
     if (last < addMonthsToMonth(startMonth, yearly ? -12 : -1)) continue;
@@ -220,9 +231,9 @@ export function projectBalance(
     for (const m of months) {
       const k = differenceInCalendarMonths(m, last);
       if (k <= 0 || (yearly && k % 12 !== 0)) continue;
-      const date = dateInMonth(m, day);
+      const date = dateInFinancialMonth(m, day, startDay);
       if (tx.recurrence?.endDate !== undefined && date > tx.recurrence.endDate) continue;
-      if (card) add(expenses, creditDueMonth(card, date), tx.amount);
+      if (card) add(expenses, creditDueMonth(card, date, startDay), tx.amount);
       else if (!isCreditTransaction(tx)) add(tx.kind === 'income' ? income : expenses, m, tx.amount);
     }
   }
@@ -236,7 +247,7 @@ export function projectBalance(
       return (diff !== 0 ? diff > 0 : t.date > best.date) ? t : best;
     }, undefined);
     if (debt.type === 'recurring') {
-      const after = lastTx ? monthOf(lastTx.date) : addMonthsToMonth(startMonth, -1);
+      const after = lastTx ? monthOfDate(lastTx.date) : addMonthsToMonth(startMonth, -1);
       for (const m of months) if (m > after) add(expenses, m, debt.installmentAmount);
       continue;
     }
@@ -248,7 +259,7 @@ export function projectBalance(
       continue;
     }
     const lastN = lastTx.installment?.n ?? debt.installmentsPaid;
-    const after = monthOf(lastTx.date);
+    const after = monthOfDate(lastTx.date);
     for (const m of months) {
       const k = differenceInCalendarMonths(m, after);
       if (k > 0 && lastN + k <= debt.installmentsTotal) add(expenses, m, debt.installmentAmount);
@@ -265,6 +276,7 @@ export function projectBalance(
     startMonth,
     VARIABLE_AVERAGE_MONTHS,
     (t) => `${t.categoryId}|${isCreditTransaction(t) ? (t.cardId ?? '') : ''}`,
+    startDay,
   );
   for (const [key, avg] of averages) {
     const [categoryId = '', cardId = ''] = key.split('|');
@@ -274,15 +286,17 @@ export function projectBalance(
     if (card) creditMonthly.set(card, (creditMonthly.get(card) ?? 0) + value);
     else variableMonthly += value;
   }
-  const todayDay = Number(today.slice(8, 10));
+  const tomorrow = addDaysISO(today, 1);
   for (const m of months) {
-    const dim = daysInMonth(m);
-    const firstDay = m === startMonth ? todayDay + 1 : 1;
-    add(expenses, m, Math.round((variableMonthly * (dim - firstDay + 1)) / dim));
+    const first = m === startMonth ? tomorrow : financialMonthStart(m, startDay);
+    const last = financialMonthEnd(m, startDay);
+    const dim = daysInFinancialMonth(m, startDay);
+    const remaining = Math.max(0, differenceInDays(last, first) + 1);
+    add(expenses, m, Math.round((variableMonthly * remaining) / dim));
     for (const [card, monthly] of creditMonthly) {
       const daysByDue = new Map<YearMonth, number>();
-      for (let day = firstDay; day <= dim; day++) {
-        const due = creditDueMonth(card, dateInMonth(m, day));
+      for (let date = first; date <= last; date = addDaysISO(date, 1)) {
+        const due = creditDueMonth(card, date, startDay);
         daysByDue.set(due, (daysByDue.get(due) ?? 0) + 1);
       }
       for (const [due, n] of daysByDue) add(expenses, due, Math.round((monthly * n) / dim));
@@ -294,9 +308,9 @@ export function projectBalance(
   for (const goal of data.goals) {
     if (goal.status !== 'active' || goal.fundingMode !== 'monthly' || !goal.monthlyContribution) continue;
     let missing = goal.targetAmount - goalCurrentAmount(goal, goalContext);
-    const end = monthOf(goal.deadline);
+    const end = monthOfDate(goal.deadline);
     // O aporte deste mês já registrado está no saldo das contas: não sai de novo.
-    const paidNow = data.goalContributions.some((c) => c.goalId === goal.id && monthOf(c.date) === startMonth);
+    const paidNow = data.goalContributions.some((c) => c.goalId === goal.id && monthOfDate(c.date) === startMonth);
     for (const m of months) {
       if (m > end || missing <= 0) break;
       if (m === startMonth && paidNow) continue;

@@ -45,10 +45,35 @@ export class ConflictError extends ServiceError {
   }
 }
 
-/** Não foi possível gravar (armazenamento cheio ou bloqueado): a alteração NÃO foi salva. */
+export const STORAGE_FULL_MESSAGE = 'Não foi possível salvar: o armazenamento do navegador está cheio ou bloqueado.';
+export const OFFLINE_MESSAGE = 'Sem conexão: a alteração não foi salva.';
+
+/** Não foi possível gravar (armazenamento cheio ou bloqueado, ou sem conexão): a alteração NÃO foi salva. */
 export class PersistenceError extends ServiceError {
-  constructor() {
-    super('persistence', 'Não foi possível salvar: o armazenamento do navegador está cheio ou bloqueado.');
+  constructor(message: string = STORAGE_FULL_MESSAGE) {
+    super('persistence', message);
     this.name = 'PersistenceError';
   }
+
+  /** Falha de rede ou do servidor: usada pela implementação Supabase (ver `isNetworkFailure`). */
+  static offline(): PersistenceError {
+    return new PersistenceError(OFFLINE_MESSAGE);
+  }
+}
+
+/**
+ * Diz se um erro vindo do `fetch`/supabase-js é de rede ou do servidor (sem resposta, `status` 0 ou 5xx) e
+ * não de regra de negócio. A implementação `api` converte esses casos com `PersistenceError.offline()`.
+ */
+export function isNetworkFailure(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && (navigator as Partial<Navigator>).onLine === false) return true;
+  if (typeof error !== 'object' || error === null) return false;
+  const { status, message, name } = error as { status?: unknown; message?: unknown; name?: unknown };
+  if (typeof status === 'number' && (status === 0 || status >= 500)) return true;
+  if (error instanceof TypeError) return true; // fetch rejeita com TypeError quando não há rede
+  if (name === 'AuthRetryableFetchError') return true;
+  return (
+    typeof message === 'string' &&
+    /failed to fetch|network ?error|network request failed|load failed|fetch failed/i.test(message)
+  );
 }

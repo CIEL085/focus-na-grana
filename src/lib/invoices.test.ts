@@ -5,6 +5,7 @@ import type { InvoicePayment, Transaction } from '@/types/entities';
 import { splitInstallments } from './money';
 import {
   cardUsedLimit,
+  currentInvoiceMonth,
   invoiceMonthOfTransaction,
   withInvoiceMonth,
   dueDateFor,
@@ -197,5 +198,52 @@ describe('mês da fatura gravado no lançamento', () => {
     // sem o campo (dado antigo), vale a regra atual do cartão
     const legacy = credit({ id: 'b', date: '2026-12-04', amount: 10_000 });
     expect(invoiceMonthOfTransaction(legacy, newRule)).toBe('2027-01');
+  });
+});
+
+describe('currentInvoiceMonth (fatura atual = a próxima a vencer)', () => {
+  // Fecha dia 25, vence dia 5 do mês seguinte
+  const nov = credit({ id: 'nov', date: '2026-11-10', amount: 10_000 }); // fatura 2026-11, vence 05/12/2026
+  const dec = credit({ id: 'dec', date: '2026-12-10', amount: 20_000 }); // fatura 2026-12, vence 05/01/2027
+  const jan = credit({ id: 'jan', date: '2026-12-26', amount: 30_000 }); // fatura 2027-01, vence 05/02/2027
+  const paid = (month: string): InvoicePayment => ({
+    id: `p-${month}`,
+    cardId: 'c1',
+    accountId: 'a1',
+    invoiceMonth: month,
+    amount: 1,
+    date: '2026-12-01',
+  });
+
+  it('a fechada que ainda não venceu é a atual, mesmo com outra já aberta', () => {
+    expect(currentInvoiceMonth(card, [dec, jan], [], '2026-12-27')).toBe('2026-12');
+    // antes: a que fecha agora seria a de janeiro (compras a partir de 25/12)
+    expect(invoiceMonthFor('2026-12-27', 25)).toBe('2027-01');
+  });
+
+  it('pagou a próxima a vencer: a atual passa para a seguinte', () => {
+    expect(currentInvoiceMonth(card, [dec, jan], [paid('2026-12')], '2026-12-27')).toBe('2027-01');
+  });
+
+  it('fatura vencida e não paga não é a atual (segue como atrasada)', () => {
+    expect(currentInvoiceMonth(card, [nov, dec], [], '2026-12-10')).toBe('2026-12');
+    expect(currentInvoiceMonth(card, [nov, dec], [], '2026-12-01')).toBe('2026-11');
+  });
+
+  it('vence hoje ainda é a atual; no dia seguinte deixa de ser', () => {
+    expect(currentInvoiceMonth(card, [nov, dec], [], '2026-12-05')).toBe('2026-11');
+    expect(currentInvoiceMonth(card, [nov, dec], [], '2026-12-06')).toBe('2026-12');
+  });
+
+  it('sem fatura a vencer (tudo pago ou sem lançamentos), é a fatura aberta hoje', () => {
+    expect(currentInvoiceMonth(card, [], [], '2026-12-27')).toBe('2027-01');
+    expect(currentInvoiceMonth(card, [dec], [paid('2026-12')], '2026-12-27')).toBe('2027-01');
+    expect(currentInvoiceMonth(card, [], [], '2026-12-10')).toBe('2026-12');
+  });
+
+  it('ignora lançamentos de outro cartão e os que não são de crédito', () => {
+    const other = credit({ id: 'o', date: '2026-12-10', amount: 5_000, cardId: 'c2' });
+    const debit = credit({ id: 'd', date: '2026-12-10', amount: 5_000, paymentMethod: 'debit' });
+    expect(currentInvoiceMonth(card, [other, debit], [], '2026-12-27')).toBe('2027-01');
   });
 });

@@ -2,40 +2,14 @@
  * Etapa 4 (revisão do Codex): lançamento em lote, pagamento de fatura com valor confirmado, transferência futura e
  * limpar a conta de um lançamento. Cada teste falharia sem a correção correspondente.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { CAT } from '@/mocks/catalog';
 import { ACC, CARD } from '@/mocks/generator';
 import type { TransactionInput } from '@/types/schemas';
 
 import { ValidationError } from '../errors';
-import { createMockServices } from './index';
-import { configureMock, readState, type StorageLike } from './store';
-
-const TODAY = '2026-12-10';
-
-function memoryStorage(): StorageLike & { writes: number } {
-  const map = new Map<string, string>();
-  const storage = {
-    writes: 0,
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      storage.writes++;
-      map.set(key, value);
-    },
-    removeItem: (key: string) => void map.delete(key),
-  };
-  return storage;
-}
-
-let storage: ReturnType<typeof memoryStorage>;
-let svc: ReturnType<typeof createMockServices>;
-
-beforeEach(() => {
-  storage = memoryStorage();
-  configureMock({ latencyMs: 0, storage, today: () => TODAY });
-  svc = createMockServices();
-});
+import { contractDescribe as describe, CONTRACT_TODAY as TODAY, svc } from './runtime';
 
 const pending: TransactionInput = {
   kind: 'fixed',
@@ -49,23 +23,19 @@ const pending: TransactionInput = {
 };
 
 describe('createMany (recorrência em lote)', () => {
-  it('grava todas as ocorrências numa única escrita', async () => {
-    await svc.accounts.list(); // semeia
-    const before = readState().transactions.length;
-    const writes = storage.writes;
+  it('grava todas as ocorrências de uma vez', async () => {
+    const before = (await svc.data.exportAll()).transactions.length;
     const created = await svc.transactions.createMany([pending, { ...pending, date: '2027-01-20' }]);
     expect(created.map((t) => t.date)).toEqual(['2026-12-20', '2027-01-20']);
-    expect(readState().transactions.length).toBe(before + 2);
-    expect(storage.writes - writes).toBe(1);
+    expect((await svc.data.exportAll()).transactions.length).toBe(before + 2);
   });
 
   it('se uma ocorrência é inválida, nenhuma é gravada (reenviar não duplica)', async () => {
-    await svc.accounts.list();
-    const before = readState().transactions.length;
+    const before = (await svc.data.exportAll()).transactions.length;
     await expect(
       svc.transactions.createMany([pending, { ...pending, date: '2027-01-20', categoryId: 'nao-existe' }]),
     ).rejects.toBeInstanceOf(ValidationError);
-    expect(readState().transactions.length).toBe(before);
+    expect((await svc.data.exportAll()).transactions.length).toBe(before);
   });
 });
 
@@ -102,7 +72,7 @@ describe('update com accountId null', () => {
     if (!tx) throw new Error('sem lançamento');
     const updated = await svc.transactions.update(tx.id, { accountId: null });
     expect(updated.accountId).toBeUndefined();
-    expect('accountId' in (readState().transactions.find((t) => t.id === tx.id) ?? {})).toBe(false);
+    expect('accountId' in ((await svc.data.exportAll()).transactions.find((t) => t.id === tx.id) ?? {})).toBe(false);
   });
 
   it('pago → pendente e sem conta no mesmo salvamento', async () => {

@@ -1,34 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { ACC, CARD, DEBT, GOAL, INV } from '@/mocks/generator';
 import { CAT, TAG } from '@/mocks/catalog';
 import { accountBalance, walletTotal } from '@/lib/balances';
 
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import { createMockServices } from './index';
-import { configureMock, readState, resetMockData, STORAGE_KEY, type StorageLike } from './store';
+import { contractDescribe as describe, CONTRACT_TODAY as TODAY, svc } from './runtime';
 import type { TransactionInput } from '@/types/schemas';
-
-const TODAY = '2026-12-10';
-
-function memoryStorage(): StorageLike & { map: Map<string, string> } {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (key) => map.get(key) ?? null,
-    setItem: (key, value) => void map.set(key, value),
-    removeItem: (key) => void map.delete(key),
-  };
-}
-
-let storage: ReturnType<typeof memoryStorage>;
-let svc: ReturnType<typeof createMockServices>;
-
-beforeEach(() => {
-  storage = memoryStorage();
-  configureMock({ latencyMs: 0, storage, today: () => TODAY });
-  svc = createMockServices();
-});
 
 const balanceOf = async (accountId: string): Promise<number> => {
   const accounts = await svc.accounts.listWithBalances();
@@ -36,36 +14,6 @@ const balanceOf = async (accountId: string): Promise<number> => {
   if (!found) throw new Error('conta não encontrada no teste');
   return found.balance;
 };
-
-describe('persistência', () => {
-  it('semeia na 1ª visita e grava em fng-data-v1', async () => {
-    expect(storage.map.has(STORAGE_KEY)).toBe(false);
-    await svc.accounts.list();
-    expect(storage.map.has(STORAGE_KEY)).toBe(true);
-    expect(STORAGE_KEY).toBe('fng-data-v1');
-  });
-
-  it('o que foi gravado sobrevive a um recarregamento', async () => {
-    await svc.tags.create({ name: 'novatag', color: '#112233' });
-    configureMock({ latencyMs: 0, storage, today: () => TODAY }); // "recarrega": limpa a memória
-    const tags = await createMockServices().tags.list();
-    expect(tags.some((t) => t.name === 'novatag')).toBe(true);
-  });
-
-  it('dado corrompido no armazenamento é ignorado e reseedado', async () => {
-    storage.map.set(STORAGE_KEY, '{ isso nao e json');
-    expect((await svc.accounts.list()).length).toBe(3);
-    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 0, data: {} }));
-    configureMock({ latencyMs: 0, storage, today: () => TODAY });
-    expect((await svc.accounts.list()).length).toBe(3);
-  });
-
-  it('resetMockData volta ao estado inicial', async () => {
-    await svc.tags.create({ name: 'temporaria', color: '#112233' });
-    resetMockData();
-    expect((await svc.tags.list()).some((t) => t.name === 'temporaria')).toBe(false);
-  });
-});
 
 describe('contas', () => {
   it('ajuste de saldo registra a diferença com sinal e o saldo passa a bater', async () => {
@@ -191,7 +139,6 @@ describe('cartões e faturas', () => {
       limit: 100_000,
       closingDay: 10,
       dueDay: 17,
-      theme: 'blue',
       texture: 'gradient-ocean',
     });
     await svc.cards.remove(card.id);
@@ -208,7 +155,6 @@ describe('cartões e faturas', () => {
         limit: 1000,
         closingDay: 1,
         dueDay: 8,
-        theme: 'black',
         texture: 'black',
       }),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -405,7 +351,9 @@ describe('lançamentos', () => {
   });
 
   it('não altera nem remove compra de fatura já paga', async () => {
-    const paidTx = readState().transactions.find((t) => t.cardId === CARD.nuvem && t.status === 'paid');
+    const paidTx = (await svc.data.exportAll()).transactions.find(
+      (t) => t.cardId === CARD.nuvem && t.status === 'paid',
+    );
     expect(paidTx).toBeDefined();
     await expect(svc.transactions.update(paidTx?.id ?? '', { description: 'x' })).rejects.toBeInstanceOf(ConflictError);
     await expect(svc.transactions.remove(paidTx?.id ?? '')).rejects.toBeInstanceOf(ConflictError);
@@ -588,12 +536,12 @@ describe('categorias, tags, configurações e relatórios', () => {
 
   it('resumo do mês: carteira, sobra, semáforo e patrimônio batem com a lib', async () => {
     const overview = await svc.reports.monthOverview('2026-12');
-    const state = readState();
+    const state = await svc.data.exportAll();
     expect(overview.wallet).toBe(walletTotal(state.accounts, state));
     expect(overview.leftover).toBe(overview.wallet - overview.expenses.toPay);
     expect(['green', 'yellow', 'red']).toContain(overview.leftoverStatus);
     expect(overview.netWorth.total).toBe(
-      overview.netWorth.wallet + overview.netWorth.investments - overview.netWorth.debts,
+      overview.netWorth.wallet + overview.netWorth.investments - overview.netWorth.debts - overview.netWorth.invoices,
     );
     expect(state.accounts.reduce((s, a) => s + accountBalance(a, state), 0)).toBe(overview.wallet);
   });
@@ -672,6 +620,20 @@ describe('correções: investimentos, categorias, metas e projeção', () => {
     const result = await svc.investments.update(created.id, { maturity: null });
     expect('maturity' in result).toBe(false);
     expect('maturity' in (await svc.investments.get(created.id))).toBe(false);
+  });
+
+  it('indexador de rentabilidade: grava com o percentual, apaga com null e recusa metade', async () => {
+    const created = await svc.investments.create({ ...investment, yieldIndex: 'cdi', yieldRate: 110.5 });
+    expect(created).toMatchObject({ yieldIndex: 'cdi', yieldRate: 110.5 });
+    expect(await svc.investments.get(created.id)).toMatchObject({ yieldIndex: 'cdi', yieldRate: 110.5 });
+    const error = await svc.investments.update(created.id, { yieldRate: null }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect((error as ValidationError).issues[0]?.path).toBe('yieldRate');
+    const cleared = await svc.investments.update(created.id, { yieldIndex: null, yieldRate: null });
+    expect('yieldIndex' in cleared || 'yieldRate' in cleared).toBe(false);
+    await expect(svc.investments.create({ ...investment, yieldIndex: 'selic' })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('vencimento antes da data da aplicação é recusado no create e no update', async () => {

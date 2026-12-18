@@ -139,7 +139,7 @@ describe('mocks: forma geral', () => {
     for (const card of data.cards) {
       expect(card.last4).toMatch(/^\d{4}$/);
       expect(Object.keys(card).sort()).toEqual(
-        ['bank', 'brand', 'closingDay', 'dueDay', 'id', 'last4', 'limit', 'nickname', 'texture', 'theme'].sort(),
+        ['bank', 'brand', 'closingDay', 'dueDay', 'id', 'last4', 'limit', 'nickname', 'texture'].sort(),
       );
     }
   });

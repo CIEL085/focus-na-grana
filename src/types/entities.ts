@@ -15,6 +15,7 @@
  * - `Goal.createdAt`: início da meta, base do "progresso linear esperado" (status da meta).
  * - `Investment.name`: nome de exibição do investimento (a §7.4 só tem tipo + instituição).
  * - `Settings.displayName`: nome do perfil (§4.10 "Perfil").
+ * - `Settings.timezone`: fuso horário do usuário (Fase 2).
  * - Entidades `Transfer`, `BalanceAdjustment` e `InvoicePayment` (§4.6.1 e regra de saldo).
  */
 
@@ -48,7 +49,6 @@ export interface Account {
 // --------------------------------------------------------------- Cartões
 
 export type CardBrand = 'visa' | 'mastercard' | 'elo' | 'amex' | 'hipercard' | 'other';
-export type CardTheme = 'orange' | 'black' | 'blue' | 'green' | 'purple' | 'silver';
 export type CardTexture =
   | 'focus-orange'
   | 'black'
@@ -86,7 +86,6 @@ export interface Card {
    * Ausente = sempre valeu `closingDay`/`dueDay`.
    */
   rules?: CardRule[] | undefined;
-  theme: CardTheme;
   texture: CardTexture;
 }
 
@@ -187,6 +186,9 @@ export type InvestmentType =
 
 export type Liquidity = 'daily' | 'd1' | 'd2' | 'd30' | 'at_maturity';
 
+/** Indexador da rentabilidade automática (N8N, Etapa 7d). */
+export type YieldIndex = 'cdi' | 'selic';
+
 export interface Investment {
   id: Id;
   /** Acréscimo: nome de exibição. */
@@ -199,6 +201,10 @@ export interface Investment {
   maturity?: IsoDate | undefined;
   liquidity: Liquidity;
   goal?: string | undefined;
+  /** Fase 2: indexador que o N8N usa para atualizar `currentAmount` (ausente = atualização manual). */
+  yieldIndex?: YieldIndex | undefined;
+  /** Fase 2: % do indexador (100 = 100% do CDI). Sempre junto com `yieldIndex`. */
+  yieldRate?: number | undefined;
 }
 
 // -------------------------------------------------------------------- Metas
@@ -274,6 +280,8 @@ export interface Settings {
   theme: ThemePreference;
   /** Dia de início do mês financeiro (1–28). */
   monthStartDay: number;
+  /** Fuso IANA de "hoje" e de "atrasado" (ex.: "America/Sao_Paulo"). Acréscimo da Fase 2. */
+  timezone: string;
   reducedMotion: boolean;
   mascotEnabled: boolean;
   tipsFrequency: TipsFrequency;

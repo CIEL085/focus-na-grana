@@ -101,7 +101,7 @@ export function WalletPanel({ overview, wallet }: { overview: MonthOverview; wal
             <span className="text-primary font-display tabular text-lg font-semibold">{formatBRL(netWorth.total)}</span>
             <span className="text-xs">
               = carteira {formatBRL(netWorth.wallet)} + investimentos {formatBRL(netWorth.investments)} − dívidas{' '}
-              {formatBRL(netWorth.debts)}
+              {formatBRL(netWorth.debts)} − faturas em aberto {formatBRL(netWorth.invoices)}
             </span>
           </p>
         </CardContent>

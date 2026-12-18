@@ -68,6 +68,14 @@ export const queryKeys = {
     all: ['settings'] as const,
     detail: ['settings', 'detail'] as const,
   },
+  automations: {
+    all: ['automations'] as const,
+    settings: ['automations', 'settings'] as const,
+    foxMessages: ['automations', 'foxMessages'] as const,
+    importJobs: ['automations', 'importJobs'] as const,
+    importJob: (id: string) => ['automations', 'importJob', id] as const,
+    importRows: (jobId: string) => ['automations', 'importRows', jobId] as const,
+  },
   reports: {
     all: ['reports'] as const,
     month: (month: YearMonth) => ['reports', 'month', month] as const,

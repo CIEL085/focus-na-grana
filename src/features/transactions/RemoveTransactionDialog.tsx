@@ -107,7 +107,7 @@ function RemoveForm({ transaction, onDone }: { transaction: Transaction; onDone:
         <DialogClose asChild>
           <Button variant="ghost">Cancelar</Button>
         </DialogClose>
-        <Button variant="danger" loading={remove.isPending} onClick={() => void confirm()}>
+        <Button variant="danger" needsConnection loading={remove.isPending} onClick={() => void confirm()}>
           Excluir
         </Button>
       </DialogFooter>

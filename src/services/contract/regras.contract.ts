@@ -2,47 +2,15 @@
  * Regras de negócio e de consistência da camada mock, uma por achado da revisão.
  * Cada teste falharia sem a correção correspondente.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { CAT, TAG } from '@/mocks/catalog';
 import { ACC, CARD, DEBT, GOAL, INV } from '@/mocks/generator';
-import { appDataSchema, debtInputSchema } from '@/types/schemas';
+import { debtInputSchema } from '@/types/schemas';
 import type { CardInput, TransactionInput } from '@/types/schemas';
 
-import { ConflictError, PersistenceError, ValidationError } from '../errors';
-import { createMockServices } from './index';
-import { configureMock, readState, STORAGE_KEY, subscribeToExternalChanges, type StorageLike } from './store';
-
-const TODAY = '2026-12-10';
-
-function memoryStorage(): StorageLike & { map: Map<string, string>; failWrites: boolean } {
-  const map = new Map<string, string>();
-  const storage = {
-    map,
-    failWrites: false,
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      if (storage.failWrites) throw new Error('QuotaExceededError');
-      map.set(key, value);
-    },
-    removeItem: (key: string) => void map.delete(key),
-  };
-  return storage;
-}
-
-let storage: ReturnType<typeof memoryStorage>;
-let svc: ReturnType<typeof createMockServices>;
-
-beforeEach(() => {
-  storage = memoryStorage();
-  configureMock({ latencyMs: 0, storage, today: () => TODAY });
-  svc = createMockServices();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+import { ConflictError, ValidationError } from '../errors';
+import { contractDescribe as describe, CONTRACT_TODAY as TODAY, svc } from './runtime';
 
 const newCard = (over: Partial<CardInput> = {}) =>
   svc.cards.create({
@@ -53,7 +21,6 @@ const newCard = (over: Partial<CardInput> = {}) =>
     limit: 1_000_000,
     closingDay: 5,
     dueDay: 12,
-    theme: 'blue',
     texture: 'gradient-ocean',
     ...over,
   });
@@ -232,7 +199,7 @@ describe('compra parcelada: edição e validação', () => {
     await expect(svc.transactions.update(created[1]?.id ?? '', { date: '2026-12-20' })).rejects.toBeInstanceOf(
       ConflictError,
     );
-    const stored = readState().transactions.filter((t) => t.purchaseId === created[0]?.purchaseId);
+    const stored = (await svc.data.exportAll()).transactions.filter((t) => t.purchaseId === created[0]?.purchaseId);
     expect(stored.map((t) => t.date)).toEqual(['2026-12-04', '2026-12-04']);
   });
 
@@ -510,7 +477,7 @@ describe('metas', () => {
     await svc.goals.archive(GOAL.carPayoff);
     await svc.debts.remove(DEBT.car);
     await expect(svc.goals.resume(GOAL.carPayoff)).rejects.toBeInstanceOf(ValidationError);
-    const stored = readState().goals.find((g) => g.id === GOAL.carPayoff);
+    const stored = (await svc.data.exportAll()).goals.find((g) => g.id === GOAL.carPayoff);
     expect(stored?.status).toBe('archived');
   });
 
@@ -563,98 +530,7 @@ describe('metas', () => {
 
 // ---------------------------------------------------------------- S5, S22, S23, S24, S30
 
-describe('armazenamento', () => {
-  it('relê o estado salvo a cada operação: escrita de outra aba não é apagada', async () => {
-    await svc.accounts.list(); // semeia e guarda o estado "da aba A"
-    // "aba B" grava uma conta nova direto no armazenamento compartilhado
-    const persisted = JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as { data: { accounts: object[] } };
-    const [template] = persisted.data.accounts;
-    persisted.data.accounts.push({ ...template, id: 'conta-da-aba-b', name: 'Criada na aba B' });
-    storage.map.set(STORAGE_KEY, JSON.stringify(persisted));
-
-    await svc.settings.update({ monthStartDay: 5 }); // aba A altera só uma configuração
-
-    const accounts = await svc.accounts.list();
-    expect(accounts.some((a) => a.id === 'conta-da-aba-b')).toBe(true);
-    expect((await svc.settings.get()).monthStartDay).toBe(5);
-  });
-
-  it('falha ao gravar vira PersistenceError e nada muda', async () => {
-    await svc.accounts.list();
-    storage.failWrites = true;
-    const before = (await svc.accounts.list()).length;
-    await expect(
-      svc.accounts.create({ name: 'Não cabe', type: 'cash', color: '#112233', icon: 'Wallet' }),
-    ).rejects.toBeInstanceOf(PersistenceError);
-    expect((await svc.accounts.list()).length).toBe(before);
-  });
-
-  it('se nem o seed cabe no armazenamento, leituras funcionam e gravações falham', async () => {
-    storage.failWrites = true;
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect((await svc.accounts.list()).length).toBe(3);
-    await expect(
-      svc.accounts.create({ name: 'Não cabe', type: 'cash', color: '#112233', icon: 'Wallet' }),
-    ).rejects.toBeInstanceOf(PersistenceError);
-  });
-
-  it('estado salvo com formato inválido é descartado e o seed é refeito', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    await svc.accounts.list();
-    const persisted = JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as { version: number; data: object };
-    storage.map.set(
-      STORAGE_KEY,
-      JSON.stringify({ ...persisted, data: { ...persisted.data, transactions: [null], settings: null } }),
-    );
-    configureMock({ latencyMs: 0, storage, today: () => TODAY }); // "recarrega"
-    expect((await svc.accounts.list()).length).toBe(3);
-    const overview = await svc.reports.monthOverview('2026-12'); // antes: TypeError ao ler date de null
-    expect(overview.month).toBe('2026-12');
-    expect(appDataSchema.safeParse(readState()).success).toBe(true);
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it('dado v1 (sem invoiceMonth, parcela de 0 centavos) é migrado: nada vai para o backup e só o registro ruim cai', async () => {
-    await svc.accounts.list();
-    const saved = JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as {
-      data: {
-        transactions: { id: string; cardId?: string; paymentMethod: string; invoiceMonth?: string; amount: number }[];
-      };
-    };
-    const txs = saved.data.transactions;
-    const credit = txs.find((t) => t.paymentMethod === 'credit' && t.invoiceMonth !== undefined);
-    const stamped = credit?.invoiceMonth;
-    if (credit) delete credit.invoiceMonth;
-    txs.push({ ...(credit as object), id: 'zero', amount: 0 } as (typeof txs)[number]);
-    storage.map.set(STORAGE_KEY, JSON.stringify({ version: 1, data: saved.data }));
-    configureMock({ latencyMs: 0, storage, today: () => TODAY });
-
-    const state = readState();
-    expect(state.transactions.some((t) => t.id === 'zero')).toBe(false);
-    expect(state.transactions.find((t) => t.id === credit?.id)?.invoiceMonth).toBe(stamped);
-    expect(state.transactions).toHaveLength(txs.length - 1);
-    expect(storage.map.has(`${STORAGE_KEY}-corrompido`)).toBe(false);
-    expect((JSON.parse(storage.map.get(STORAGE_KEY) ?? '{}') as { version: number }).version).toBe(2);
-  });
-
-  it('estado inválido tem o texto original guardado em outra chave antes do seed', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const bad = JSON.stringify({ version: 2, data: { transactions: [null] } });
-    storage.map.set(STORAGE_KEY, bad);
-    configureMock({ latencyMs: 0, storage, today: () => TODAY });
-    expect((await svc.accounts.list()).length).toBe(3);
-    expect(storage.map.get(`${STORAGE_KEY}-corrompido`)).toBe(bad);
-  });
-
-  it('estado salvo por versão mais nova do app não é descartado nem semeado por cima', async () => {
-    const newer = JSON.stringify({ version: 3, data: { futuro: true } });
-    storage.map.set(STORAGE_KEY, newer);
-    configureMock({ latencyMs: 0, storage, today: () => TODAY });
-    await expect(svc.accounts.list()).rejects.toThrow('versão mais nova');
-    expect(storage.map.get(STORAGE_KEY)).toBe(newer);
-    expect(storage.map.has(`${STORAGE_KEY}-corrompido`)).toBe(false);
-  });
-
+describe('fechamento novo: faturas abertas e cópias', () => {
   it('regra nova que vale da fatura aberta recarimba os créditos já lançados nela, parcelas inclusas', async () => {
     const card = await newCard({ closingDay: 25, dueDay: 5 }); // aberta: dez
     const base = {
@@ -668,11 +544,11 @@ describe('armazenamento', () => {
     const parcels = await svc.transactions.create({ ...base, installments: 3 });
     await svc.cards.update(card.id, { closingDay: 15 }); // 15/12 > hoje (10/12): vale já para dezembro
 
-    const months = () =>
-      readState()
-        .transactions.filter((t) => t.cardId === card.id)
+    const months = async () =>
+      (await svc.data.exportAll()).transactions
+        .filter((t) => t.cardId === card.id)
         .map((t) => [t.installment?.n ?? 0, t.invoiceMonth]);
-    expect(months()).toEqual([
+    expect(await months()).toEqual([
       [0, '2027-01'],
       [1, '2027-01'],
       [2, '2027-02'],
@@ -680,7 +556,9 @@ describe('armazenamento', () => {
     ]);
     // compra nova no mesmo dia cai no mesmo lugar que a recarimbada
     const [fresh] = await svc.transactions.create({ ...base, amount: 5_000 });
-    expect(fresh?.invoiceMonth).toBe(readState().transactions.find((t) => t.id === single?.id)?.invoiceMonth);
+    expect(fresh?.invoiceMonth).toBe(
+      (await svc.data.exportAll()).transactions.find((t) => t.id === single?.id)?.invoiceMonth,
+    );
     expect(parcels).toHaveLength(3);
   });
 
@@ -696,8 +574,8 @@ describe('armazenamento', () => {
       installments: 3,
     });
     await svc.cards.update(card.id, { closingDay: 15 }); // vale já para a fatura aberta (dez)
-    const months = readState()
-      .transactions.filter((t) => t.cardId === card.id)
+    const months = (await svc.data.exportAll()).transactions
+      .filter((t) => t.cardId === card.id)
       .map((t) => [t.installment?.n, t.invoiceMonth]);
     expect(months).toEqual([
       [1, '2026-10'],
@@ -713,32 +591,5 @@ describe('armazenamento', () => {
     const [account] = await svc.accounts.list();
     if (account) account.name = 'Mutada por fora';
     expect((await svc.accounts.list())[0]?.name).not.toBe('Mutada por fora');
-  });
-
-  it('subscribeToExternalChanges avisa só quando a chave dos dados muda em outra aba', () => {
-    const target = new EventTarget();
-    vi.stubGlobal('window', target);
-    const listener = vi.fn();
-    const stop = subscribeToExternalChanges(listener);
-    const storageEvent = (key: string | null) => Object.assign(new Event('storage'), { key });
-
-    target.dispatchEvent(storageEvent('outra-chave'));
-    expect(listener).not.toHaveBeenCalled();
-    target.dispatchEvent(storageEvent(STORAGE_KEY));
-    target.dispatchEvent(storageEvent(null)); // storage.clear()
-    expect(listener).toHaveBeenCalledTimes(2);
-
-    stop();
-    target.dispatchEvent(storageEvent(STORAGE_KEY));
-    expect(listener).toHaveBeenCalledTimes(2);
-  });
-
-  it('resetMockData e configureMock ficam fora do ponto público de serviços', async () => {
-    const publicApi = await import('../index');
-    expect('resetMockData' in publicApi).toBe(false);
-    expect('configureMock' in publicApi).toBe(false);
-    const dev = await import('../dev');
-    expect(typeof dev.resetMockData).toBe('function');
-    expect(typeof dev.configureMock).toBe('function');
   });
 });

@@ -1,0 +1,239 @@
+{
+  "name": "Focus na Grana — Alertas de vencimento",
+  "nodes": [
+    {
+      "id": "165d944b-aa3e-4fc1-a818-cd5cdad629d9",
+      "name": "Como funciona",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {
+        "content": "## Alertas de vencimento\n\nA cada hora, vê quem está na janela do horário local do alerta, busca contas e faturas que vencem nos próximos dias (ou atrasaram) e manda um resumo por e-mail e/ou Telegram.\n\nUm resumo por pessoa, dia e canal (o banco impede repetir). Se o envio falhar, a reserva é liberada e a rodada seguinte tenta de novo.\n\n**Antes de ativar:** edite o nó \"Configuração\" (remetente), crie as credenciais Supabase, SMTP e Telegram e escolha-as nos nós marcados.",
+        "width": 560,
+        "height": 260
+      }
+    },
+    {
+      "id": "b443fcc8-1356-4f09-ad75-64fd38d28141",
+      "name": "Agendamento",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 340],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "5 * * * *" }] } }
+    },
+    {
+      "id": "c1156616-2ca7-46fa-aba4-d257a6b7cbcd",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [250, 340],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "969788f0-2cda-418d-ac1b-dccc5a3da252",
+              "name": "supabaseUrl",
+              "value": "SUPABASE_URL_AQUI",
+              "type": "string"
+            },
+            {
+              "id": "310de907-9d82-4798-a9d8-128b79e0af75",
+              "name": "remetente",
+              "value": "remetente@exemplo.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "39804866-7abc-4a68-aa3f-c876f5204e89",
+      "name": "Quem recebe automações",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_notification_targets",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "9b44e97d-e167-4969-a56f-55ef2d809629",
+      "name": "Quem está na hora",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/schedule.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Datas e horários por fuso (alertas de vencimento e dicas semanais). Funções puras.\n//\n// ATENÇÃO: os nós Code dos workflows carregam uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst DEFAULT_TIMEZONE = 'America/Sao_Paulo';\n\n/** Data (AAAA-MM-DD) e hora (0-23) locais de `now` no fuso `timeZone`. Fuso inválido cai no de São Paulo. */\nfunction localParts(now, timeZone) {\n  const format = (tz) =>\n    new Intl.DateTimeFormat('en-CA', {\n      timeZone: tz,\n      year: 'numeric',\n      month: '2-digit',\n      day: '2-digit',\n      hour: '2-digit',\n      hourCycle: 'h23',\n    }).formatToParts(now);\n  let parts;\n  try {\n    parts = format(timeZone || DEFAULT_TIMEZONE);\n  } catch {\n    parts = format(DEFAULT_TIMEZONE);\n  }\n  const get = (type) => parts.find((p) => p.type === type)?.value ?? '';\n  return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) };\n}\n\n/**\n * Está na hora de mandar o alerta desta pessoa? Vale da hora configurada até `graceHours` depois (no mesmo dia),\n * assim uma rodada perdida (N8N fora do ar, envio que falhou) é recuperada na hora seguinte. O envio em si é\n * deduplicado por dia no banco, então nunca sai duas vezes.\n */\nfunction isAlertWindow(now, timeZone, alertHour, graceHours = 3) {\n  const { hour } = localParts(now, timeZone);\n  return hour >= alertHour && hour <= Math.min(23, alertHour + graceHours);\n}\n\n/** Soma `days` a uma data ISO (aritmética em UTC, sem surpresa de horário de verão). */\nfunction addDays(isoDate, days) {\n  const [y, m, d] = isoDate.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);\n}\n\n/** Semana ISO 8601 de uma data: '2026-W51'. */\nfunction isoWeekKey(isoDate) {\n  const [y, m, d] = isoDate.split('-').map(Number);\n  const date = new Date(Date.UTC(y, m - 1, d));\n  const dayNumber = date.getUTCDay() || 7; // segunda = 1 ... domingo = 7\n  date.setUTCDate(date.getUTCDate() + 4 - dayNumber); // quinta-feira da mesma semana\n  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);\n  const week = Math.ceil(((date.getTime() - yearStart) / 86400000 + 1) / 7);\n  return `${date.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;\n}\n\n// ===== lógica deste nó =====\nconst now = new Date();\nconst out = [];\nfor (const item of $input.all()) {\n  const t = item.json;\n  const hasChannel = t.email_enabled || (t.telegram_enabled && t.telegram_chat_id);\n  if (!t.alerts_enabled || !hasChannel) continue;\n  if (!isAlertWindow(now, t.timezone, t.alert_hour)) continue;\n  out.push({ json: { ...t, today: localParts(now, t.timezone).date } });\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "cd1a2965-6ca7-4c2e-a035-17bc57460e5c",
+      "name": "Itens a vencer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_due_digest",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_user_id: $json.user_id, p_today: $json.today, p_days: $json.lead_days }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "4a5400f2-0584-4c22-aa2c-1ebf1da52df2",
+      "name": "Montar mensagens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 340],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ===== cópia de n8n/lib/messages.mjs (não edite aqui: edite o arquivo e rode scripts/n8n-gerar.mjs) =====\n// Textos dos alertas e pedido/validação das dicas por IA. Funções puras.\n//\n// ATENÇÃO: os nós Code dos workflows carregam uma CÓPIA deste arquivo (sem os `export`), montada por\n// `node scripts/n8n-gerar.mjs`. Mudou aqui? Rode o gerador e commite os JSON (o teste acusa se esquecer).\n\nconst MASCOT_STATES = ['idle', 'happy', 'proud', 'thinking', 'pointing', 'worried', 'alert', 'counting', 'investing'];\n\nconst TIPS_MODEL = 'claude-haiku-5-5';\n\nconst brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });\nconst formatBrl = (cents) => brl.format(cents / 100);\nconst formatDay = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;\n\nfunction whenLabel(daysLeft) {\n  if (daysLeft < -1) return `atrasou há ${-daysLeft} dias`;\n  if (daysLeft === -1) return 'atrasou ontem';\n  if (daysLeft === 0) return 'vence hoje';\n  if (daysLeft === 1) return 'vence amanhã';\n  return `vence em ${daysLeft} dias`;\n}\n\n/**\n * Resumo diário de vencimentos. `digest` = resposta de `n8n_due_digest`\n * ({ count, total, items: [{ label, due_date, amount, days_left }] }). Texto puro (serve para e-mail e Telegram).\n */\nfunction buildDueMessage(digest) {\n  const lines = digest.items.map(\n    (i) => `- ${i.label}: ${whenLabel(i.days_left)} (${formatDay(i.due_date)}), ${formatBrl(i.amount)}`,\n  );\n  const late = digest.items.filter((i) => i.days_left < 0).length;\n  const title = digest.count === 1 ? 'Fox: 1 conta pedindo atenção' : `Fox: ${digest.count} contas pedindo atenção`;\n  const intro = late > 0 ? 'Tem conta atrasada por aqui. Vamos resolver?' : 'Dá uma olhada no que vem por aí:';\n  return {\n    title,\n    body: `${intro}\\n\\n${lines.join('\\n')}\\n\\nTotal: ${formatBrl(digest.total)}\\n\\nFocus na Grana`,\n  };\n}\n\nconst TIPS_SYSTEM = `Você é o Fox, o mascote do app de finanças pessoais Focus na Grana. Fale em português do Brasil, com tom simpático, direto e sem sermão.\nReceberá os totais dos últimos 30 dias por categoria (valores em reais). Escreva de 3 a 5 dicas curtas e práticas sobre os hábitos de gasto, citando as categorias e os números.\nRegras: não dê conselho de investimento (não recomende comprar, vender ou aplicar em nenhum ativo, fundo, cripto ou ação); não invente dados que não estão nos totais; não peça informações pessoais; não use links.\nResponda SOMENTE com JSON, sem texto fora dele, neste formato:\n{\"tips\":[{\"title\":\"até 60 caracteres\",\"body\":\"até 280 caracteres\",\"mood\":\"um de: ${MASCOT_STATES.join(', ')}\"}]}`;\n\n/**\n * Corpo da chamada à API da Anthropic. Manda SÓ totais por categoria (nunca descrição de lançamento).\n * `totals` = resposta de `n8n_category_totals`.\n */\nfunction buildTipsRequest(totals, model = TIPS_MODEL) {\n  const reais = (cents) => Math.round(cents) / 100;\n  const expense = totals.expense_total || 0;\n  const data = {\n    periodo: { de: totals.from, ate: totals.to },\n    receitas_total_reais: reais(totals.income_total || 0),\n    despesas_total_reais: reais(expense),\n    categorias: totals.categories.slice(0, 12).map((c) => ({\n      nome: c.name,\n      tipo: c.kind === 'expense' ? 'despesa' : c.kind === 'income' ? 'receita' : 'investimento',\n      total_reais: reais(c.total),\n      ...(c.kind === 'expense' && expense > 0\n        ? { percentual_das_despesas: Math.round((c.total / expense) * 100) }\n        : {}),\n    })),\n  };\n  return {\n    model,\n    max_tokens: 700,\n    system: TIPS_SYSTEM,\n    messages: [{ role: 'user', content: JSON.stringify(data) }],\n  };\n}\n\n// Verbo de compra/venda perto de um ativo: dica com cara de recomendação de investimento é descartada.\nconst ADVICE =\n  /\\b(compr\\w+|vend\\w+|aplic\\w+|invist\\w+|resgat\\w+)\\b[^.]{0,60}\\b(a[cç][aã]o|a[cç][oõ]es|cripto\\w*|bitcoin|fiis?|fundos?|cdb|tesouro|bolsa)\\b/i;\n\n/**\n * Valida a resposta do modelo (`content[0].text` da API). Devolve { ok: true, tips: [{ title, body, mood }] }\n * com 3 a 5 dicas válidas, ou { ok: false, error }. Dica com link, tag ou cara de conselho de investimento é descartada.\n */\nfunction validateTips(text) {\n  const start = String(text ?? '').indexOf('{');\n  const end = String(text ?? '').lastIndexOf('}');\n  let parsed;\n  try {\n    parsed = JSON.parse(String(text).slice(start, end + 1));\n  } catch {\n    return { ok: false, error: 'A IA não devolveu um JSON válido.' };\n  }\n  if (!parsed || !Array.isArray(parsed.tips)) return { ok: false, error: 'O JSON não tem a lista \"tips\".' };\n  const tips = [];\n  for (const raw of parsed.tips) {\n    const title = typeof raw?.title === 'string' ? raw.title.trim() : '';\n    const body = typeof raw?.body === 'string' ? raw.body.trim() : '';\n    if (!title || !body || title.length > 80 || body.length > 400) continue;\n    if (/https?:|www\\.|[<>]/i.test(`${title} ${body}`) || ADVICE.test(`${title} ${body}`)) continue;\n    tips.push({ title, body, mood: MASCOT_STATES.includes(raw.mood) ? raw.mood : null });\n  }\n  if (tips.length < 3) return { ok: false, error: 'Menos de 3 dicas válidas.' };\n  return { ok: true, tips: tips.slice(0, 5) };\n}\n\n// ===== lógica deste nó =====\nconst people = new Map($('Quem está na hora').all().map((i) => [i.json.user_id, i.json]));\nconst out = [];\nfor (const item of $input.all()) {\n  const digest = item.json;\n  const person = people.get(digest.user_id);\n  if (!person || !digest.count) continue;\n  const { title, body } = buildDueMessage(digest);\n  const base = {\n    user_id: person.user_id,\n    title,\n    body,\n    dedupe_key: 'due-digest:' + digest.today,\n    payload: { count: digest.count, total: digest.total },\n  };\n  if (person.email_enabled && person.email) out.push({ json: { ...base, channel: 'email', to: person.email } });\n  if (person.telegram_enabled && person.telegram_chat_id) {\n    out.push({ json: { ...base, channel: 'telegram', to: person.telegram_chat_id } });\n  }\n}\nreturn out;\n"
+      }
+    },
+    {
+      "id": "742c8c25-af84-48ac-a61c-a9c08e364fa8",
+      "name": "Reservar envio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1500, 340],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_claim_notification",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_user_id: $json.user_id, p_channel: $json.channel, p_dedupe_key: $json.dedupe_key, p_title: $json.title, p_body: $json.body, p_payload: $json.payload }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    },
+    {
+      "id": "6a022989-42f7-4e4f-a805-483a6d6e3f34",
+      "name": "Reservou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1750, 340],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "2d520c30-72f9-4dcf-a45c-c924fbb4b8a6",
+              "leftValue": "={{ $json.claimed }}",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "31d2d562-9639-4c13-a13d-afc2a7cddd37",
+      "name": "É e-mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2000, 280],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "1827179c-961c-4615-abfa-d6ab981f4b54",
+              "leftValue": "={{ $('Montar mensagens').item.json.channel }}",
+              "rightValue": "email",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6fecb6bd-18fa-42e6-a9b2-c5945ec80796",
+      "name": "Enviar e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2250, 200],
+      "parameters": {
+        "fromEmail": "={{ $('Configuração').first().json.remetente }}",
+        "toEmail": "={{ $('Montar mensagens').item.json.to }}",
+        "subject": "={{ $('Montar mensagens').item.json.title }}",
+        "emailFormat": "text",
+        "text": "={{ $('Montar mensagens').item.json.body }}",
+        "options": { "appendAttribution": false }
+      },
+      "onError": "continueErrorOutput",
+      "credentials": { "smtp": { "id": null, "name": "SMTP (Focus na Grana)" } }
+    },
+    {
+      "id": "d01bc21b-38cc-40f9-af5e-bcb1138e55c7",
+      "name": "Enviar Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [2250, 400],
+      "parameters": {
+        "chatId": "={{ $('Montar mensagens').item.json.to }}",
+        "text": "={{ $('Montar mensagens').item.json.title + '\\n\\n' + $('Montar mensagens').item.json.body }}",
+        "additionalFields": { "appendAttribution": false }
+      },
+      "onError": "continueErrorOutput",
+      "credentials": { "telegramApi": { "id": null, "name": "Telegram (Focus na Grana)" } }
+    },
+    {
+      "id": "728929b5-85ac-4748-ae70-d400d5e4efed",
+      "name": "Liberar reserva",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2500, 560],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Configuração').first().json.supabaseUrl }}/rest/v1/rpc/n8n_release_notification",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_id: $('Reservar envio').item.json.id }) }}",
+        "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": null, "name": "Supabase service_role (Focus na Grana)" } }
+    }
+  ],
+  "connections": {
+    "Agendamento": { "main": [[{ "node": "Configuração", "type": "main", "index": 0 }]] },
+    "Configuração": { "main": [[{ "node": "Quem recebe automações", "type": "main", "index": 0 }]] },
+    "Quem recebe automações": { "main": [[{ "node": "Quem está na hora", "type": "main", "index": 0 }]] },
+    "Quem está na hora": { "main": [[{ "node": "Itens a vencer", "type": "main", "index": 0 }]] },
+    "Itens a vencer": { "main": [[{ "node": "Montar mensagens", "type": "main", "index": 0 }]] },
+    "Montar mensagens": { "main": [[{ "node": "Reservar envio", "type": "main", "index": 0 }]] },
+    "Reservar envio": { "main": [[{ "node": "Reservou?", "type": "main", "index": 0 }]] },
+    "Reservou?": { "main": [[{ "node": "É e-mail?", "type": "main", "index": 0 }]] },
+    "É e-mail?": {
+      "main": [
+        [{ "node": "Enviar e-mail", "type": "main", "index": 0 }],
+        [{ "node": "Enviar Telegram", "type": "main", "index": 0 }]
+      ]
+    },
+    "Enviar e-mail": { "main": [[], [{ "node": "Liberar reserva", "type": "main", "index": 0 }]] },
+    "Enviar Telegram": { "main": [[], [{ "node": "Liberar reserva", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "timezone": "America/Sao_Paulo" },
+  "active": false
+}
