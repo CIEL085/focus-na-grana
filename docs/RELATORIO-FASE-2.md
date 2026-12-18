@@ -163,14 +163,19 @@ falso e não viram; o teste no navegador viu.
 
 ## 7. Publicação
 
-Falta, e depende da conexão com o banco remoto (Session pooler):
+**Banco remoto (projeto `bussltozdttwsxjbdmkt`):** as 18 migrations foram aplicadas com `supabase db push` pelo Session
+pooler, sem o seed (as contas de teste ficam só no banco local). Advisors sem alerta. Checagem pela API pública com a
+chave anon: visitante não lê nenhuma tabela, não chama `delete_account` nem as funções `n8n_*` e não envia arquivo
+para o bucket `extratos`.
 
-1. `npm run db:push` das 18 migrations no projeto `bussltozdttwsxjbdmkt` e advisors sem alerta.
-2. Painel do Supabase → Authentication: Site URL e Redirect URLs com o domínio da Vercel, confirmação de e-mail
-   ligada e senha mínima de 8.
-3. Projeto na Vercel com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (só essas; a `service_role` nunca vai para o
+Falta:
+
+1. Painel do Supabase → Authentication → URL Configuration: Site URL e Redirect URLs com o domínio da Vercel. Em
+   Sign In / Providers → Email: confirmação de e-mail ligada e senha mínima de 8 (o `supabase/config.jsonc` vale só
+   para o banco local).
+2. Projeto na Vercel com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (só essas; a `service_role` nunca vai para o
    front).
-4. Credenciais no N8N e ativação dos workflows.
+3. Credenciais no N8N e ativação dos workflows.
 
 ## 8. O que ficou pendente
 
