@@ -1,11 +1,12 @@
 /**
  * Publica os workflows de `n8n/*.json` na instância do N8N pela API pública (Community, self-hosted).
  *
- * Uso:  node scripts/with-env.mjs node scripts/n8n-publicar.mjs [--dry-run]
+ * Uso:  node scripts/with-env.mjs node scripts/n8n-publicar.mjs [--dry-run] [--ativar]
  *
  * - Lê `N8N_API_URL` e `N8N_API_KEY` do ambiente (o `with-env.mjs` carrega o `.env.local`). Nunca imprime valores.
- * - Garante a tag `focus-na-grana`, cria ou atualiza cada workflow pelo NOME e o deixa SEMPRE desativado.
- *   Quem ativa é você, no N8N, depois de criar as credenciais e conferir os nós.
+ * - Garante a tag `focus-na-grana`, cria ou atualiza cada workflow pelo NOME e o deixa desativado.
+ * - Liga cada nó à credencial de mesmo nome e tipo que você criou no N8N (ex.: "Supabase service_role (Focus na Grana)").
+ * - `--ativar` ativa os workflows cujas credenciais todas existem; os outros ficam desativados, com a lista do que falta.
  * - Troca o marcador `SUPABASE_URL_AQUI` pela URL do Supabase (`SUPABASE_URL` ou `VITE_SUPABASE_URL`), se existir.
  * - `--dry-run` só lê (lista workflows e tags) e diz o que faria. Não escreve nada.
  * - Esta instância não tem pastas/projetos (403/404): não use. A API rejeita campos extras no POST/PUT, então vai só
@@ -19,6 +20,7 @@ const TAG = 'focus-na-grana';
 const PLACEHOLDER = 'SUPABASE_URL_AQUI';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dryRun = process.argv.includes('--dry-run');
+const activate = process.argv.includes('--ativar');
 
 const fail = (message) => {
   console.error(message);
@@ -89,10 +91,29 @@ if (files.length === 0) fail('Nenhum workflow em n8n/*.json.');
 if (!supabaseUrl)
   console.warn(`Aviso: SUPABASE_URL/VITE_SUPABASE_URL não definida; o nó "Configuração" fica com ${PLACEHOLDER}.`);
 
+const credentials = await listAll('/credentials');
+
+/** Troca a referência por nome (o JSON do repo não tem ids) pela credencial da instância. Devolve o que faltou. */
+function bindCredentials(wf) {
+  const missing = new Set();
+  for (const node of wf.nodes) {
+    for (const [type, ref] of Object.entries(node.credentials ?? {})) {
+      const found = credentials.find((c) => c.type === type && c.name === ref.name);
+      if (found) node.credentials[type] = { id: found.id, name: found.name };
+      else missing.add(`${ref.name} [${type}]`);
+    }
+  }
+  return [...missing];
+}
+
 const existing = await listAll('/workflows');
 const tags = await listAll('/tags');
 let tag = tags.find((t) => t.name === TAG);
-console.log(dryRun ? '[dry-run] só leitura, nada será escrito.' : 'Publicando (sempre desativados).');
+console.log(
+  dryRun
+    ? '[dry-run] só leitura, nada será escrito.'
+    : `Publicando${activate ? ' e ativando o que estiver completo' : ' (desativados)'}.`,
+);
 console.log(`Workflows na instância: ${existing.length}. Tag "${TAG}": ${tag ? 'existe' : 'não existe'}.`);
 
 if (!tag) {
@@ -102,7 +123,9 @@ if (!tag) {
 
 for (const file of files) {
   const wf = load(file);
+  const missing = bindCredentials(wf);
   const current = existing.find((w) => w.name === wf.name);
+  if (missing.length) console.log(`  "${wf.name}": falta credencial ${missing.join(', ')}.`);
   if (dryRun) {
     console.log(
       current
@@ -116,5 +139,7 @@ for (const file of files) {
   const id = saved?.id ?? current?.id;
   const keep = (current?.tags ?? saved?.tags ?? []).filter((t) => t.id !== tag.id).map((t) => ({ id: t.id }));
   await api('PUT', `/workflows/${id}/tags`, [...keep, { id: tag.id }]);
-  console.log(`${current ? 'Atualizado' : 'Criado'}: "${wf.name}" (id ${id}), desativado.`);
+  const on = activate && missing.length === 0;
+  if (on) await api('POST', `/workflows/${id}/activate`);
+  console.log(`${current ? 'Atualizado' : 'Criado'}: "${wf.name}" (id ${id}), ${on ? 'ATIVO' : 'desativado'}.`);
 }
